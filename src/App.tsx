@@ -17,9 +17,17 @@ import Home from './screens/Home'
 import Onboarding from './screens/Onboarding'
 import QuickLog from './screens/QuickLog'
 import s from './screens/screen.module.css'
+import SpotDetail from './screens/SpotDetail'
+import SpotsList from './screens/SpotsList'
 import Timer from './screens/Timer'
 
-type Route = { name: 'home' } | { name: 'quicklog' } | { name: 'details' } | { name: 'confirm'; session: Session }
+type Route =
+  | { name: 'home' }
+  | { name: 'quicklog' }
+  | { name: 'details' }
+  | { name: 'confirm'; session: Session }
+  | { name: 'spots' }
+  | { name: 'spot'; spotId: string; from: 'home' | 'spots' }
 
 export default function App() {
   const profile = useProfile()
@@ -72,6 +80,25 @@ export default function App() {
     )
   }
 
+  const logAt = (spotId: string | null, chosen = false) => {
+    setDraftState(newManualDraft(profile, spotId, chosen))
+    setRoute({ name: 'quicklog' })
+  }
+
+  if (route.name === 'spots') {
+    return <SpotsList onBack={goHome} onOpenSpot={(spotId) => setRoute({ name: 'spot', spotId, from: 'spots' })} />
+  }
+
+  if (route.name === 'spot') {
+    return (
+      <SpotDetail
+        spotId={route.spotId}
+        onBack={() => setRoute(route.from === 'spots' ? { name: 'spots' } : { name: 'home' })}
+        onLogHere={(spotId) => logAt(spotId, true)}
+      />
+    )
+  }
+
   if (timer) {
     return (
       <Timer
@@ -88,13 +115,12 @@ export default function App() {
   return (
     <Home
       user={profile}
-      onLogNow={(lastSpotId) => {
-        setDraftState(newManualDraft(profile, lastSpotId))
-        setRoute({ name: 'quicklog' })
-      }}
+      onLogNow={(lastSpotId) => logAt(lastSpotId)}
       onStartTimer={(lastSpotId) =>
         void startTimer({ start_at: new Date().toISOString(), spot_id: lastSpotId, gps: null })
       }
+      onOpenSpot={(spotId) => setRoute({ name: 'spot', spotId, from: 'home' })}
+      onOpenSpots={() => setRoute({ name: 'spots' })}
     />
   )
 }

@@ -1,0 +1,67 @@
+.box {
+  padding: 4px 16px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.box p {
+  margin: 8px 0;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: 800;
+  color: var(--ocean-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--foam);
+}
+
+.list li.on {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-weight: 700;
+}
+
+.points {
+  flex: none;
+  width: 2.2em;
+  font-weight: 900;
+  text-align: center;
+}
+
+.text {
+  flex: 1;
+}
+
+.state {
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}

@@ -1,0 +1,19 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding-right: 88px; /* room for the rating badge */
+}
+
+.rating {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+}

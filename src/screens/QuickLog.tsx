@@ -8,7 +8,7 @@ import { useSpot } from '../db/hooks'
 import type { Session, User } from '../db/types'
 import { distanceM, formatDistance, nearest } from '../lib/geo'
 import { locate } from '../lib/location'
-import { combineLocal, durationMin, formatDuration, toDateInput, toTimeInput } from '../lib/time'
+import { addMinutes, combineLocal, durationMin, formatDuration, toDateInput, toTimeInput } from '../lib/time'
 import type { Draft } from './draft'
 import s from './screen.module.css'
 import SpotPicker from './SpotPicker'
@@ -80,8 +80,12 @@ export default function QuickLog({
     if (v) setDraft((d) => ({ ...d, start_at: v }))
   }
   function setEnd(value: string) {
-    const v = combineLocal(toDateInput(draft.end_at), value)
-    if (v) setDraft((d) => ({ ...d, end_at: v }))
+    // End follows the start's day; only roll to the next day when it would be before the start.
+    let v = combineLocal(date, value)
+    if (!v) return
+    if (Date.parse(v) <= Date.parse(draft.start_at)) v = addMinutes(v, 24 * 60)
+    const end = v
+    setDraft((d) => ({ ...d, end_at: end }))
   }
 
   const detailCount = draft.pollution.length + draft.products.length + (Object.values(draft.crowd).some((n) => n > 0) ? 1 : 0)

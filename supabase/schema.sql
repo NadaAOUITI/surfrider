@@ -3,6 +3,9 @@
 -- Paste the whole file into Supabase > SQL Editor > Run.
 -- Idempotent: safe to run several times.
 --
+-- Fresh install: run this file, THEN every file in supabase/migrations/ in
+-- order (002_feature2_conditions.sql adds surf-condition columns + seed values).
+--
 -- Important: anomalies are FLAGGED, never blocked. Do not add CHECK constraints
 -- that would reject odd sessions (end before start, very long sessions, ...):
 -- they must reach the database with their `flags` set.

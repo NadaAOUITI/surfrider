@@ -1,0 +1,147 @@
+.nowRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.unavailable {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px dashed var(--ocean-700);
+  border-radius: var(--radius);
+  font-weight: 700;
+}
+
+.nowGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+}
+
+.metric {
+  min-width: 0;
+}
+
+.metric dt {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.metric dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  font-weight: 800;
+}
+
+.sectionTitle {
+  margin-bottom: 8px;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+/* Hourly strip: horizontal scroll inside the page (the page itself never scrolls sideways). */
+.today {
+  min-width: 0;
+}
+
+.strip {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 4px var(--gutter) 10px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hour {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  width: 68px;
+  padding: 8px 4px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius);
+  background: var(--surface);
+  scroll-snap-align: start;
+  text-align: center;
+}
+
+.hourTime {
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.hourSwell {
+  font-weight: 800;
+}
+
+.hourSub {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.hourWind {
+  font-size: 0.85rem;
+}
+
+.legend {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.tide p {
+  margin: 4px 0;
+}
+
+.tideTrend {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--ocean-900);
+}
+
+.note {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: grid;
+  grid-template-columns: 4.5em auto 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  font-size: 0.95rem;
+}
+
+.day + .day {
+  border-top: 2px solid var(--ocean-100);
+}
+
+.dayName {
+  font-weight: 800;
+  text-transform: capitalize;
+}

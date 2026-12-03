@@ -34,6 +34,26 @@ Règles dans [`src/lib/flags.ts`](src/lib/flags.ts) (fonctions pures, testées).
 | chevauche une autre session | `possible_duplicate` | avertissement |
 | un compteur > 500 | `crowd_outlier` | avertissement |
 
+## Fonctionnalité 2 – Conditions de surf
+
+- **Accueil** : une carte « conditions » pour le spot favori (sinon le plus proche) : note, houle, vent (offshore / onshore / side-shore), marée, température de l’eau.
+- **Fiche spot** : maintenant, heure par heure aujourd’hui, 3 prochains jours, marée, et « Comment est calculée cette note ? ».
+- **Favoris** : étoile sur chaque spot (stockés sur le téléphone).
+- **Conditions jointes aux sessions** : à l’enregistrement, un instantané des conditions (heure la plus proche du début) est ajouté à la session ; s’il n’est pas disponible hors ligne, il est complété à la prochaine synchronisation (sessions des 2 derniers jours).
+- **Hors ligne** : les prévisions sont mises en cache 30 min par spot ; affichage « Hors ligne · mis à jour il y a X min ».
+
+### Note de surf (1 à 5)
+
+Départ à 1, puis : +1 houle entre 0,6 et 2,5 m · +1 période ≥ 9 s · +1 de plus si période ≥ 12 s · +1 vent offshore ou < 12 km/h · −1 vent onshore > 25 km/h. Bornée entre 1 et 5 : 4–5 « Bon », 3 « Moyen », 1–2 « Faible ». Pour les 3 prochains jours, c’est la meilleure note entre 7 h et 20 h.
+
+### Alerte pluie
+
+Cumul de pluie des 48 dernières heures : ≥ 10 mm alerte orange, ≥ 20 mm alerte rouge (risque de pollution après fortes pluies). *Indication, pas une mesure officielle.* Les marées sont estimées par un modèle, à titre indicatif.
+
+### Données
+
+Prévisions fournies par [Open-Meteo](https://open-meteo.com) (API Marine et Météo), sous licence **CC BY 4.0** — appelées directement depuis le téléphone, sans clé. La houle est lue à un point au large (`forecast_lat/lng`), le vent et la pluie sur la plage.
+
 ## Stack
 
 React + Vite + TypeScript · vite-plugin-pwa · Dexie (IndexedDB) · Supabase (Postgres) · déploiement Vercel ou Netlify. Uniquement des technologies libres et gratuites.
@@ -53,7 +73,7 @@ Autres commandes :
 ```bash
 npm run build     # build de production dans dist/
 npm run preview   # sert le build (le service worker PWA n’est actif qu’ici)
-npm test          # tests unitaires des règles d’anomalies (Vitest)
+npm test          # tests unitaires : anomalies, note de surf, vent, marée, pluie (Vitest)
 npm run lint      # oxlint
 ```
 
@@ -72,7 +92,8 @@ Le fichier `.env` n’est **jamais** commité. Sur Vercel/Netlify, ajouter ces v
 
 1. Créer un projet sur [supabase.com](https://supabase.com) (offre gratuite).
 2. Ouvrir **SQL Editor**, coller tout le contenu de [`supabase/schema.sql`](supabase/schema.sql) et cliquer sur **Run**. Le script peut être relancé sans risque.
-3. Copier l’URL du projet et la clé `anon` (Project Settings → API) dans `.env`.
+3. Exécuter ensuite, dans l’ordre, chaque fichier de [`supabase/migrations/`](supabase/migrations) (ex. `002_feature2_conditions.sql` : orientation des spots, point de prévision, colonne `conditions` des sessions). **Base existante : lancer la migration avant de déployer la fonctionnalité 2.**
+4. Copier l’URL du projet et la clé `anon` (Project Settings → API) dans `.env`.
 
 Tables : `users`, `spots` (22 spots du Pays basque et des Landes pré-remplis), `sessions`.
 

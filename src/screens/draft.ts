@@ -1,7 +1,9 @@
 // The session being edited, shared by the quick-log and details screens.
 
 import { db } from '../db/db'
+import { attachConditions } from '../db/attachConditions'
 import { getUserSessions, saveSession } from '../db/repo'
+import { requestSync } from '../db/sync'
 import {
   EMPTY_CROWD,
   type Crowd,
@@ -32,12 +34,13 @@ export interface Draft {
 }
 
 /** "J'ai surfé": end = now, start = now − usual duration, spot = last one until GPS answers. */
-export function newManualDraft(user: User, lastSpotId: string | null): Draft {
+export function newManualDraft(user: User, spotId: string | null, chosen = false): Draft {
   const end = nowToMinute()
   return {
     mode: 'manual',
-    spotId: lastSpotId,
-    spotSource: lastSpotId ? 'last' : null,
+    spotId,
+    // A spot chosen on purpose ("J'ai surfé ici") must not be replaced by GPS.
+    spotSource: spotId ? (chosen ? 'manual' : 'last') : null,
     start_at: addMinutes(end, -user.usual_duration_min),
     end_at: end,
     gps: null,
@@ -84,9 +87,9 @@ export async function checkDraft(user: User, draft: Draft): Promise<{ flags: Fla
   return { flags: computeFlags(input), input }
 }
 
-export function commitDraft(user: User, draft: Draft, flags: Flag[]): Promise<Session> {
+export async function commitDraft(user: User, draft: Draft, flags: Flag[]): Promise<Session> {
   if (!draft.spotId) throw new Error('A spot is required')
-  return saveSession(user, {
+  const session = await saveSession(user, {
     spot_id: draft.spotId,
     start_at: draft.start_at,
     end_at: draft.end_at,
@@ -99,4 +102,10 @@ export function commitDraft(user: User, draft: Draft, flags: Flag[]): Promise<Se
     pollution: draft.pollution,
     flags,
   })
+  // Conditions snapshot in the background (cache or network); if it can't be
+  // obtained now, the next sync fills it. Saving never waits for this.
+  void attachConditions(session.id).then((attached) => {
+    if (attached) void requestSync()
+  })
+  return session
 }

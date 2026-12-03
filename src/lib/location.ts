@@ -45,11 +45,16 @@ export function locate(timeoutMs = 10_000): Promise<LocationResult> {
 }
 
 /** Fetch a position in the background only if permission was already granted (no surprise prompt). */
-export async function warmUpLocation(): Promise<void> {
+export async function warmUpLocation(): Promise<GpsFix | null> {
+  const cached = getCachedFix()
+  if (cached) return cached
   try {
     const status = await navigator.permissions?.query({ name: 'geolocation' })
-    if (status?.state === 'granted') void locate()
+    if (status?.state !== 'granted') return null
+    const res = await locate()
+    return res.ok ? res.fix : null
   } catch {
     // Permissions API unsupported (older Safari): wait for an explicit request.
+    return null
   }
 }

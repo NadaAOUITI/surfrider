@@ -28,9 +28,78 @@ export interface Spot extends LocalSyncFields {
   city: string | null
   lat: number
   lng: number
+  /** Point a few hundred metres offshore, queried for marine data. */
+  forecast_lat: number
+  forecast_lng: number
+  /** Direction the beach faces toward the sea, degrees (270 = west). */
+  facing_deg: number
   created_by: string | null
   is_seed: boolean
   created_at: string
+}
+
+/** One forecast hour, merged from the marine + weather APIs. null = not provided. */
+export interface HourPoint {
+  /** Epoch milliseconds (start of the hour). */
+  t: number
+  wave_height: number | null
+  wave_period: number | null
+  wave_direction: number | null
+  swell_height: number | null
+  swell_period: number | null
+  swell_direction: number | null
+  sea_temp: number | null
+  sea_level: number | null
+  wind_speed: number | null
+  wind_gusts: number | null
+  wind_direction: number | null
+  precipitation: number | null
+}
+
+/** Cached forecast for a spot (Dexie table `forecasts`, device only). */
+export interface ForecastRecord {
+  spot_id: string
+  /** Epoch ms of the fetch. */
+  fetched_at: number
+  /** false when the marine API returned only nulls for this spot. */
+  marine_available: boolean
+  /** Sorted by time: past 2 days + 4 forecast days. */
+  hours: HourPoint[]
+}
+
+/** Favourite spot (Dexie table `favorites`, device only). */
+export interface Favorite {
+  spot_id: string
+  added_at: string
+}
+
+export const DEFAULT_FACING_DEG = 285
+/** User-added spots: forecast point = position moved this far along facing_deg. */
+export const DEFAULT_FORECAST_OFFSET_M = 500
+
+export type WindType = 'offshore' | 'onshore' | 'cross'
+export type TideTrend = 'montante' | 'descendante'
+
+/** Conditions snapshot stored with a session (sessions.conditions, jsonb). */
+export interface SessionConditions {
+  wave_height: number | null
+  wave_period: number | null
+  wave_direction: number | null
+  swell_height: number | null
+  swell_period: number | null
+  swell_direction: number | null
+  wind_speed: number | null
+  wind_gusts: number | null
+  wind_direction: number | null
+  wind_type: WindType | null
+  tide_trend: TideTrend | null
+  sea_temp: number | null
+  rain_48h_mm: number | null
+  rating: number | null
+  source: 'open-meteo'
+  /** Hour of the forecast used (ISO). */
+  forecast_time: string
+  fetched_at: string
 }
 
 export const POLLUTION_TYPES = [
@@ -96,6 +165,8 @@ export interface Session extends Crowd, LocalSyncFields {
   products: Product[]
   pollution: PollutionObservation[]
   flags: Flag[]
+  /** Surf conditions at start_at; null until fetched (filled later by sync if offline). */
+  conditions: SessionConditions | null
   device_id: string
   created_at: string
   updated_at: string

@@ -3,7 +3,7 @@
 
 import { uuid } from '../lib/id'
 import { durationMin } from '../lib/time'
-import { db } from './db'
+import { db, withForecastFields } from './db'
 import { requestSync } from './sync'
 import {
   DEFAULT_USUAL_DURATION_MIN,
@@ -84,7 +84,8 @@ export async function addSpot(input: {
   lng: number
   created_by: string
 }): Promise<Spot> {
-  const spot: Spot = {
+  // Default facing (285°) and a forecast point ~500 m offshore along it.
+  const spot: Spot = withForecastFields({
     id: uuid(),
     name: input.name.trim(),
     city: input.city?.trim() || null,
@@ -93,12 +94,23 @@ export async function addSpot(input: {
     created_by: input.created_by,
     is_seed: false,
     created_at: nowIso(),
-    sync_status: 'pending',
+    sync_status: 'pending' as const,
     local_rev: 1,
-  }
+  })
   await db.spots.add(spot)
   requestSync()
   return spot
+}
+
+// ---------------------------------------------------------------------------
+// Favourites (device only)
+// ---------------------------------------------------------------------------
+
+export async function toggleFavorite(spotId: string): Promise<void> {
+  await db.transaction('rw', db.favorites, async () => {
+    if (await db.favorites.get(spotId)) await db.favorites.delete(spotId)
+    else await db.favorites.put({ spot_id: spotId, added_at: nowIso() })
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -115,6 +127,7 @@ export async function saveSession(user: User, input: SessionInput): Promise<Sess
     products: [],
     pollution: [],
     flags: [],
+    conditions: null,
     ...input,
     id: uuid(),
     user_id: user.id,

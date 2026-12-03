@@ -1,0 +1,258 @@
+/* Direction arrow + compass letters */
+.dir {
+  position: relative; /* contains the visually-hidden text (else it leaks out of scrollers) */
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dir svg {
+  flex: none;
+  color: var(--ocean-700);
+}
+
+/* Rating */
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sm {
+  padding: 2px 8px;
+  font-size: 0.85rem;
+}
+
+.md {
+  padding: 4px 12px;
+  font-size: 1rem;
+}
+
+.lg {
+  padding: 6px 16px;
+  font-size: 1.25rem;
+}
+
+.good {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.medium {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.poor {
+  background: var(--ocean-100);
+  color: var(--ocean-900);
+}
+
+.none {
+  background: var(--white);
+  color: var(--text-muted);
+}
+
+.dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-weight: 900;
+}
+
+/* Favourite star */
+.star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #a66a00; /* ≥ 4.5:1 on white */
+}
+
+.star[aria-pressed='true'] {
+  color: #b87400;
+}
+
+.starLight {
+  color: var(--sun);
+}
+
+.starLight[aria-pressed='true'] {
+  color: var(--sun);
+}
+
+/* Rain banner */
+.rain {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 3px solid currentColor;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.rainOrange {
+  background: #ffe6c7;
+  color: #5c2c00;
+}
+
+.rainRed {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.rainIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--white);
+  font-weight: 900;
+}
+
+.rainOrange .rainIcon {
+  background: #5c2c00;
+}
+
+.rainRed .rainIcon {
+  background: var(--danger);
+}
+
+/* Conditions card */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 14px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.titleBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: var(--tap);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.title {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: var(--ocean-900);
+}
+
+.sub {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-weight: 800;
+  font-size: 1.02rem;
+}
+
+.subValue {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.more {
+  color: var(--ocean-700);
+  font-weight: 800;
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}

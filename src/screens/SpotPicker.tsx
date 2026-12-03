@@ -3,19 +3,14 @@
 
 import { useMemo, useState, type FormEvent } from 'react'
 import { BigButton, IconClose, IconPin, IconPlus, IconSearch } from '../components'
-import { useSpots } from '../db/hooks'
+import { useFavoriteIds, useSpots } from '../db/hooks'
 import { addSpot } from '../db/repo'
 import type { User } from '../db/types'
 import { distanceM, formatDistance, type LatLng } from '../lib/geo'
 import { locate } from '../lib/location'
+import { normalize } from '../lib/text'
 import s from './screen.module.css'
 import styles from './SpotPicker.module.css'
-
-const normalize = (t: string) =>
-  t
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
 
 export default function SpotPicker({
   user,
@@ -31,19 +26,27 @@ export default function SpotPicker({
   onClose: () => void
 }) {
   const spots = useSpots()
+  const favorites = useFavoriteIds()
   const [query, setQuery] = useState('')
   const [adding, setAdding] = useState(false)
 
+  // Favourites first, then nearest (or alphabetical without GPS).
   const list = useMemo(() => {
     const q = normalize(query.trim())
-    const withDistance = spots.map((sp) => ({ ...sp, distance: position ? distanceM(position, sp) : null }))
+    const favRank = new Map(favorites.map((id, i) => [id, i]))
+    const withDistance = spots.map((sp) => ({
+      ...sp,
+      fav: favRank.get(sp.id),
+      distance: position ? distanceM(position, sp) : null,
+    }))
     const filtered = q
       ? withDistance.filter((sp) => normalize(`${sp.name} ${sp.city ?? ''}`).includes(q))
       : withDistance
-    return filtered.sort((a, b) =>
-      a.distance !== null && b.distance !== null ? a.distance - b.distance : a.name.localeCompare(b.name, 'fr'),
-    )
-  }, [spots, query, position])
+    return filtered.sort((a, b) => {
+      if (a.fav !== undefined || b.fav !== undefined) return (a.fav ?? Infinity) - (b.fav ?? Infinity)
+      return a.distance !== null && b.distance !== null ? a.distance - b.distance : a.name.localeCompare(b.name, 'fr')
+    })
+  }, [spots, favorites, query, position])
 
   return (
     <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="spot-picker-title">

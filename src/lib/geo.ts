@@ -15,6 +15,18 @@ export function distanceM(a: LatLng, b: LatLng): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h))
 }
 
+/** Point reached by moving `distanceM` metres from `from` along `bearingDeg` (0 = north). */
+export function destinationPoint(from: LatLng, bearingDeg: number, distance: number): LatLng {
+  const rad = Math.PI / 180
+  const b = bearingDeg * rad
+  const dLat = (distance * Math.cos(b)) / EARTH_RADIUS_M
+  const dLng = (distance * Math.sin(b)) / (EARTH_RADIUS_M * Math.cos(from.lat * rad))
+  return {
+    lat: Math.round((from.lat + dLat / rad) * 1e5) / 1e5,
+    lng: Math.round((from.lng + dLng / rad) * 1e5) / 1e5,
+  }
+}
+
 /** "350 m", "2,4 km" */
 export function formatDistance(m: number): string {
   if (m < 1000) return `${Math.round(m / 10) * 10} m`

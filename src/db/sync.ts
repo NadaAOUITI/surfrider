@@ -4,7 +4,8 @@
 // after a failure. Nothing is ever deleted locally.
 
 import type { EntityTable, Table } from 'dexie'
-import { db } from './db'
+import { fillMissingConditions } from './attachConditions'
+import { db, withForecastFields } from './db'
 import { supabase } from './supabase'
 import type { LocalSyncFields, Spot } from './types'
 
@@ -66,14 +67,22 @@ export function startSync(): void {
 
 async function runOnce(): Promise<void> {
   clearTimeout(retryTimer)
-  if (!supabase || !navigator.onLine) return
+  if (!navigator.onLine) return
+  if (!supabase) {
+    // No backend configured: still enrich local sessions with conditions.
+    await fillMissingConditions()
+    return
+  }
 
   setState({ syncing: true })
   try {
     // Order matters: sessions reference users and spots (foreign keys).
     await pushTable(db.users, 'users')
     await pushTable(db.spots, 'spots')
-    await pushTable(db.sessions, 'sessions', () => ({ synced_at: new Date().toISOString() }))
+    const pushSessions = () => pushTable(db.sessions, 'sessions', () => ({ synced_at: new Date().toISOString() }))
+    await pushSessions()
+    // Sessions saved offline get their conditions now, then are upserted again.
+    if ((await fillMissingConditions()) > 0) await pushSessions()
     await pullSpots()
     setState({ syncing: false, lastSyncAt: new Date().toISOString(), lastError: null })
   } catch (err) {
@@ -130,7 +139,7 @@ async function pullSpots(): Promise<void> {
     for (const remote of (data ?? []) as Array<Omit<Spot, 'sync_status' | 'local_rev'>>) {
       const local = await db.spots.get(remote.id)
       if (local?.sync_status === 'pending') continue // local edit wins until pushed
-      await db.spots.put({ ...remote, sync_status: 'synced', local_rev: local?.local_rev ?? 0 })
+      await db.spots.put(withForecastFields({ ...remote, sync_status: 'synced', local_rev: local?.local_rev ?? 0 }))
     }
   })
 }
