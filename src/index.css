@@ -1,0 +1,72 @@
+/* Global tokens. High contrast for sunlight readability, big touch targets. */
+:root {
+  --ocean-900: #002a48;
+  --ocean-800: #003a63;
+  --ocean-600: #0077b6;
+  --ocean-400: #0096c7;
+  --ocean-200: #90e0ef;
+  --foam: #f4fbff;
+  --sun: #ffd23f;
+  --danger: #b00020;
+  --text: #001a2c;
+  --text-muted: #2d4a5e;
+  --radius: 16px;
+  --tap: 48px;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--foam);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+body {
+  background: var(--foam);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.placeholder {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.placeholder h1 {
+  margin: 8px 0 0;
+  font-size: 2rem;
+  color: var(--ocean-800);
+}
+
+.placeholder p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
