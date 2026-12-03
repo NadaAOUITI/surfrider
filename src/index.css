@@ -1,17 +1,45 @@
-/* Global tokens. High contrast for sunlight readability, big touch targets. */
+/*
+ * Global design tokens.
+ * Light theme only on purpose: dark text on a light background stays the most
+ * readable in direct sunlight. All text/background pairs below reach WCAG AAA (≥ 7:1)
+ * except the decorative wave colours, which never carry text.
+ */
 :root {
+  /* Ocean palette */
+  --ocean-950: #001a2c;
   --ocean-900: #002a48;
   --ocean-800: #003a63;
+  --ocean-700: #00507f;
   --ocean-600: #0077b6;
-  --ocean-400: #0096c7;
-  --ocean-200: #90e0ef;
+  --ocean-400: #0096c7; /* decorative only */
+  --ocean-200: #90e0ef; /* decorative only */
+  --ocean-100: #d6f3fb;
   --foam: #f4fbff;
+  --white: #ffffff;
   --sun: #ffd23f;
-  --danger: #b00020;
-  --text: #001a2c;
+  --sand: #fff4d6;
+
+  /* Semantic */
+  --text: var(--ocean-950);
   --text-muted: #2d4a5e;
+  --surface: var(--white);
+  --border: var(--ocean-800);
+  --ok-bg: #d9f7e6;
+  --ok-text: #064326;
+  --warn-bg: #fff1c2;
+  --warn-text: #4d3000;
+  --danger: #a3001b;
+  --danger-bg: #ffe3e6;
+  --focus: #ffb703;
+
+  /* Shape & sizing */
   --radius: 16px;
-  --tap: 48px;
+  --radius-lg: 24px;
+  --tap: 48px; /* minimum touch target */
+  --tap-lg: 64px;
+  --tap-xl: 88px;
+  --gutter: 16px;
+  --shadow: 0 2px 0 rgba(0, 42, 72, 0.25);
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 18px;
@@ -37,36 +65,76 @@ body,
 
 body {
   background: var(--foam);
+  overflow-x: hidden;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+  color: inherit;
 }
 
-.placeholder {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px 16px;
-  text-align: center;
+button {
+  cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom delay */
 }
 
-.placeholder h1 {
-  margin: 8px 0 0;
-  font-size: 2rem;
-  color: var(--ocean-800);
+:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 2px;
 }
 
-.placeholder p {
+h1,
+h2,
+h3 {
   margin: 0;
+  line-height: 1.2;
+  color: var(--ocean-900);
 }
 
 .muted {
   color: var(--text-muted);
   font-size: 0.9rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Temporary dev panel (step 1) */
+.dev {
+  padding: 24px 16px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.dev button {
+  min-height: var(--tap);
+  margin: 4px 8px 4px 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ocean-800);
+  color: #fff;
+  font-weight: 600;
+}
+
+.error {
+  color: var(--danger);
 }

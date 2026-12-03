@@ -3,7 +3,7 @@
 // Triggers: app start, the `online` event, after each save, and a retry timer
 // after a failure. Nothing is ever deleted locally.
 
-import type { Table } from 'dexie'
+import type { EntityTable, Table } from 'dexie'
 import { db } from './db'
 import { supabase } from './supabase'
 import type { LocalSyncFields, Spot } from './types'
@@ -90,11 +90,15 @@ function toRemote<T extends LocalSyncFields>(row: T): Omit<T, keyof LocalSyncFie
   return rest
 }
 
-async function pushTable<T extends LocalSyncFields & { id: string }>(
-  table: Table<T, string>,
+type SyncRow = LocalSyncFields & { id: string }
+
+async function pushTable<T extends SyncRow>(
+  entityTable: EntityTable<T, 'id'>,
   remoteName: string,
-  extra: () => Partial<T> = () => ({}),
+  extra: () => Record<string, unknown> = () => ({}),
 ): Promise<void> {
+  // Dexie's generic typings don't compose well here; all synced tables share the SyncRow shape.
+  const table = entityTable as unknown as Table<SyncRow, string>
   const pending = await table.where('sync_status').equals('pending').toArray()
   if (pending.length === 0) return
 
@@ -112,7 +116,7 @@ async function pushTable<T extends LocalSyncFields & { id: string }>(
     for (const { row, extra } of sent) {
       const current = await table.get(row.id)
       if (current && current.local_rev === row.local_rev) {
-        await table.update(row.id, { ...extra, sync_status: 'synced' } as never)
+        await table.update(row.id, { ...extra, sync_status: 'synced' })
       }
     }
   })

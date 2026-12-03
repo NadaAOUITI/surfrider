@@ -1,12 +1,6 @@
-// Step 0 placeholder: confirms the build, PWA and deploy pipeline work.
-// Real screens arrive in later steps (src/screens).
+import DevPanel from './screens/DevPanel'
+
+// Real screens arrive in steps 3–7; for now the temporary data-layer test panel.
 export default function App() {
-  return (
-    <main className="placeholder">
-      <img src="/logo.svg" alt="" width={96} height={96} />
-      <h1>SurfTrack</h1>
-      <p>Note ta session de surf en 15 secondes.</p>
-      <p className="muted">Bientôt disponible – Nuit de l’Info 2026 × Surfrider Foundation</p>
-    </main>
-  )
+  return <DevPanel />
 }

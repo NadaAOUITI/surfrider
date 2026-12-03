@@ -1,0 +1,118 @@
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 8px 20px;
+  border: 3px solid var(--ocean-800);
+  border-radius: var(--radius-lg);
+  font-weight: 800;
+  text-align: center;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: transform 80ms ease, box-shadow 80ms ease;
+  user-select: none;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+}
+
+/* Sizes */
+.md {
+  min-height: var(--tap);
+  font-size: 1rem;
+}
+
+.lg {
+  min-height: var(--tap-lg);
+  font-size: 1.2rem;
+}
+
+.xl {
+  min-height: var(--tap-xl);
+  font-size: 1.5rem;
+  padding: 12px 24px 20px; /* room for the wave */
+}
+
+/* Variants */
+.primary {
+  background: var(--ocean-800);
+  color: var(--white);
+}
+
+/* Wave touch at the bottom of primary buttons (decorative). */
+.primary::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 14'%3E%3Cpath d='M0 7c10 0 10-6 20-6s10 6 20 6 10-6 20-6 10 6 20 6v7H0z' fill='%230096c7'/%3E%3C/svg%3E")
+    repeat-x bottom / 80px 14px;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.md.primary::after {
+  height: 8px;
+  background-size: 48px 8px;
+}
+
+.secondary {
+  background: var(--white);
+  color: var(--ocean-800);
+}
+
+.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--white);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.text {
+  position: relative; /* above the wave */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sublabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.95;
+}
+
+/* Inline text action */
+.link {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ocean-700);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}

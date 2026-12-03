@@ -42,6 +42,22 @@ npm run preview   # sert le build (le service worker PWA n’est actif qu’ici)
 
 Le fichier `.env` n’est **jamais** commité. Sur Vercel/Netlify, ajouter ces variables dans les réglages du projet.
 
+## Base de données (Supabase)
+
+1. Créer un projet sur [supabase.com](https://supabase.com) (offre gratuite).
+2. Ouvrir **SQL Editor**, coller tout le contenu de [`supabase/schema.sql`](supabase/schema.sql) et cliquer sur **Run**. Le script peut être relancé sans risque.
+3. Copier l’URL du projet et la clé `anon` (Project Settings → API) dans `.env`.
+
+Tables : `users`, `spots` (22 spots du Pays basque et des Landes pré-remplis), `sessions`.
+
+### Fonctionnement hors ligne
+
+Chaque enregistrement est d’abord écrit sur le téléphone (IndexedDB via Dexie) avec le statut `pending`, puis envoyé à Supabase au démarrage, au retour du réseau, après chaque enregistrement, et toutes les 30 s en cas d’échec. L’envoi utilise un *upsert* sur l’identifiant (généré sur le téléphone) : renvoyer une session ne crée jamais de doublon.
+
+### Sécurité
+
+Pas de comptes utilisateurs dans cette version : l’application utilise la clé publique `anon`. Le Row Level Security est activé mais, **pour le périmètre du hackathon**, il autorise la lecture, l’insertion et la modification à tout détenteur de cette clé (aucune suppression, spots de référence non modifiables). En production, il faudrait authentifier les appareils (par ex. Supabase Anonymous Sign-In) et limiter chaque utilisateur à ses propres lignes.
+
 ## Déploiement
 
 - **Vercel** : importer le dépôt, framework « Vite » (configuration dans `vercel.json`).

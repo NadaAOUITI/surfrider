@@ -1,0 +1,26 @@
+.card {
+  padding: 16px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sand {
+  background: var(--sand);
+  border-color: var(--sun);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  min-height: var(--tap);
+}
+
+.title {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
