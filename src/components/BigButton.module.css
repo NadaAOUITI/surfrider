@@ -68,9 +68,9 @@
   pointer-events: none;
 }
 
+/* Too small for the wave to read well: plain button. */
 .md.primary::after {
-  height: 8px;
-  background-size: 48px 8px;
+  content: none;
 }
 
 .secondary {

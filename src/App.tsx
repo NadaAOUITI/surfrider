@@ -1,6 +1,100 @@
-import DevPanel from './screens/DevPanel'
+// Minimal state-machine router (no router dependency needed for 6 screens).
+//
+//   onboarding ─► home ─┬─ "J'ai surfé" ──────────────► quicklog ⇄ details ─► confirm ─► home
+//                       └─ "Je pars surfer" ─► timer ─► quicklog …
+//
+// A running timer lives in IndexedDB: whenever one exists and we are "home",
+// the timer screen is shown, so it survives closing / reloading the app.
 
-// Real screens arrive in steps 3–7; for now the temporary data-layer test panel.
+import { useCallback, useEffect, useState } from 'react'
+import { useProfile, useRunningTimer } from './db/hooks'
+import { clearTimer, startTimer } from './db/repo'
+import type { Session } from './db/types'
+import Confirmation from './screens/Confirmation'
+import Details from './screens/Details'
+import { newManualDraft, type Draft } from './screens/draft'
+import Home from './screens/Home'
+import Onboarding from './screens/Onboarding'
+import QuickLog from './screens/QuickLog'
+import s from './screens/screen.module.css'
+import Timer from './screens/Timer'
+
+type Route = { name: 'home' } | { name: 'quicklog' } | { name: 'details' } | { name: 'confirm'; session: Session }
+
 export default function App() {
-  return <DevPanel />
+  const profile = useProfile()
+  const timer = useRunningTimer()
+  const [route, setRoute] = useState<Route>({ name: 'home' })
+  const [draft, setDraftState] = useState<Draft | null>(null)
+
+  const setDraft = useCallback((update: (d: Draft) => Draft) => setDraftState((d) => (d ? update(d) : d)), [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [route.name])
+
+  if (profile === undefined || timer === undefined) {
+    return <div className={s.center} aria-busy="true" />
+  }
+  if (profile === null) return <Onboarding />
+
+  const goHome = () => {
+    setDraftState(null)
+    setRoute({ name: 'home' })
+  }
+
+  const onSaved = (session: Session) => {
+    if (session.mode === 'timer') void clearTimer()
+    setDraftState(null)
+    setRoute({ name: 'confirm', session })
+  }
+
+  if (route.name === 'confirm') return <Confirmation session={route.session} onHome={goHome} />
+
+  if ((route.name === 'quicklog' || route.name === 'details') && draft) {
+    return route.name === 'quicklog' ? (
+      <QuickLog
+        user={profile}
+        draft={draft}
+        setDraft={setDraft}
+        onBack={goHome}
+        onDetails={() => setRoute({ name: 'details' })}
+        onSaved={onSaved}
+      />
+    ) : (
+      <Details
+        user={profile}
+        draft={draft}
+        setDraft={setDraft}
+        onBack={() => setRoute({ name: 'quicklog' })}
+        onSaved={onSaved}
+      />
+    )
+  }
+
+  if (timer) {
+    return (
+      <Timer
+        user={profile}
+        timer={timer}
+        onStopped={(d) => {
+          setDraftState(d)
+          setRoute({ name: 'quicklog' })
+        }}
+      />
+    )
+  }
+
+  return (
+    <Home
+      user={profile}
+      onLogNow={(lastSpotId) => {
+        setDraftState(newManualDraft(profile, lastSpotId))
+        setRoute({ name: 'quicklog' })
+      }}
+      onStartTimer={(lastSpotId) =>
+        void startTimer({ start_at: new Date().toISOString(), spot_id: lastSpotId, gps: null })
+      }
+    />
+  )
 }

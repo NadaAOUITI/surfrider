@@ -69,7 +69,26 @@ export const IconTimer = (p: IconProps) => (
   </Svg>
 )
 
-export const IconPin = (p: IconProps) => (
+export const IconArrowLeft = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M19 12H5M11 5l-7 7 7 7" />
+  </Svg>
+)
+
+export const IconClose = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+)
+
+export const IconSearch = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2.5}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-4-4" />
+  </Svg>
+)
+
+export const IconPin =(p: IconProps) => (
   <Svg {...p} strokeWidth={2.5}>
     <path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" />
     <circle cx="12" cy="10" r="2.5" />

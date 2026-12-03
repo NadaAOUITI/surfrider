@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { IconMinus, IconPlus } from './icons'
 import styles from './Stepper.module.css'
 
@@ -16,7 +16,16 @@ export interface StepperProps {
  */
 export function Stepper({ label, value, onChange, min = 0, max = 99_999 }: StepperProps) {
   const id = useId()
-  const set = (v: number) => onChange(Math.min(max, Math.max(min, v)))
+  // Latest value, so fast repeated taps (before React re-renders) all count.
+  const latest = useRef(value)
+  useEffect(() => {
+    latest.current = value
+  }, [value])
+  const set = (v: number) => {
+    const next = Math.min(max, Math.max(min, v))
+    latest.current = next
+    onChange(next)
+  }
 
   return (
     <div className={styles.row}>
@@ -27,7 +36,7 @@ export function Stepper({ label, value, onChange, min = 0, max = 99_999 }: Stepp
         <button
           type="button"
           className={styles.btn}
-          onClick={() => set(value - 1)}
+          onClick={() => set(latest.current - 1)}
           disabled={value <= min}
           aria-label={`Moins : ${label}`}
         >
@@ -45,7 +54,7 @@ export function Stepper({ label, value, onChange, min = 0, max = 99_999 }: Stepp
         <button
           type="button"
           className={styles.btn}
-          onClick={() => set(value + 1)}
+          onClick={() => set(latest.current + 1)}
           disabled={value >= max}
           aria-label={`Plus : ${label}`}
         >

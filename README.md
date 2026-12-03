@@ -12,6 +12,28 @@ Les surfeurs testeurs de Surfrider remplissent aujourd’hui un **formulaire pap
 - Détails facultatifs : pollution observée, fréquentation du spot, produits utilisés.
 - Hors ligne d’abord : tout est enregistré sur le téléphone puis synchronisé avec Supabase.
 
+### Parcours
+
+1. **Premier lancement** : pseudo, activité, accord de partage avec Surfrider.
+2. **Accueil** : « J’ai surfé » (saisie après coup) ou « Je pars surfer » (chrono), dernière session, état de synchronisation.
+3. **Chrono** : l’heure de départ est enregistrée sur le téléphone, le chrono survit à la fermeture de l’application. Au-delà de 5 h, l’application demande « Tu as oublié d’arrêter ? ».
+4. **Saisie rapide** : spot détecté par GPS, date, début, fin (fin = maintenant, début = maintenant − durée habituelle). Minimum : **2 touches** depuis l’accueil.
+5. **Détails (facultatif)** : pollution observée (avec intensité), fréquentation, produits utilisés, « Comme la dernière fois ».
+6. **Confirmation** : résumé + emplacement réservé `<RewardSlot />` pour un futur mini-jeu.
+
+### Contrôles de cohérence (jamais bloquants)
+
+Règles dans [`src/lib/flags.ts`](src/lib/flags.ts) (fonctions pures, testées). En cas d’anomalie, l’application prévient, propose une correction, et si l’utilisateur garde ses valeurs, la session est enregistrée avec le signalement dans `flags`.
+
+| Règle | Signalement | Affichage |
+|---|---|---|
+| fin ≤ début | `end_before_start` | avertissement + correction proposée |
+| durée > 5 h | `long_duration` | « Tu es sûr ? » + correction proposée |
+| début dans le futur | `future_start` | avertissement + correction proposée |
+| GPS à plus de 2 km du spot choisi | `gps_far_from_spot` | silencieux |
+| chevauche une autre session | `possible_duplicate` | avertissement |
+| un compteur > 500 | `crowd_outlier` | avertissement |
+
 ## Stack
 
 React + Vite + TypeScript · vite-plugin-pwa · Dexie (IndexedDB) · Supabase (Postgres) · déploiement Vercel ou Netlify. Uniquement des technologies libres et gratuites.
@@ -31,7 +53,11 @@ Autres commandes :
 ```bash
 npm run build     # build de production dans dist/
 npm run preview   # sert le build (le service worker PWA n’est actif qu’ici)
+npm test          # tests unitaires des règles d’anomalies (Vitest)
+npm run lint      # oxlint
 ```
+
+Organisation du code : `src/screens` (écrans), `src/components` (boutons, puces, compteurs, cartes, badge), `src/lib` (règles, dates, GPS, libellés), `src/db` (Dexie, Supabase, synchronisation).
 
 ## Variables d’environnement
 

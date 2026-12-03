@@ -117,24 +117,3 @@ h3 {
   }
 }
 
-/* Temporary dev panel (step 1) */
-.dev {
-  padding: 24px 16px;
-  max-width: 640px;
-  margin: 0 auto;
-}
-
-.dev button {
-  min-height: var(--tap);
-  margin: 4px 8px 4px 0;
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--ocean-800);
-  color: #fff;
-  font-weight: 600;
-}
-
-.error {
-  color: var(--danger);
-}

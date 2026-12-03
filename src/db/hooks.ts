@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { db } from './db'
-import { getProfile } from './repo'
+import { getLastSession, getProfile, getRunningTimer } from './repo'
 import { getSyncState, subscribeSync } from './sync'
 
 /** Number of sessions not yet in Supabase (for the sync badge). */
@@ -12,6 +12,23 @@ export function usePendingCount(): number {
 /** Current local profile; `undefined` while loading, `null` if none (show screen 0). */
 export function useProfile() {
   return useLiveQuery(async () => (await getProfile()) ?? null, [])
+}
+
+/** Running timer; `undefined` while loading, `null` if none. */
+export function useRunningTimer() {
+  return useLiveQuery(async () => (await getRunningTimer()) ?? null, [])
+}
+
+export function useLastSession(userId: string | undefined) {
+  return useLiveQuery(async () => (userId ? ((await getLastSession(userId)) ?? null) : null), [userId])
+}
+
+export function useSpot(spotId: string | null | undefined) {
+  return useLiveQuery(async () => (spotId ? ((await db.spots.get(spotId)) ?? null) : null), [spotId])
+}
+
+export function useSpots() {
+  return useLiveQuery(() => db.spots.toArray(), [], [])
 }
 
 export function useSyncState() {

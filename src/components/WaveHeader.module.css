@@ -1,0 +1,34 @@
+.header {
+  position: relative;
+  background: var(--ocean-800);
+  color: var(--white);
+  padding-top: env(safe-area-inset-top);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px var(--gutter) 8px;
+}
+
+.title {
+  color: var(--white);
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: var(--ocean-100);
+  font-weight: 600;
+}
+
+.wave {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-bottom: -1px; /* no hairline gap on some screens */
+}

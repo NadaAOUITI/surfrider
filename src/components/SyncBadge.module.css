@@ -1,0 +1,46 @@
+.wrap {
+  display: inline-flex;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 8px 16px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.pending {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+/* Disabled only means "nothing to retry right now": keep it fully readable. */
+.pending:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.detail {
+  font-weight: 600;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

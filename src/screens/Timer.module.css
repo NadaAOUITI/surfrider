@@ -1,0 +1,49 @@
+.clockBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 0;
+}
+
+.clock {
+  margin: 0;
+  font-size: clamp(3rem, 18vw, 5rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--ocean-900);
+  letter-spacing: -0.02em;
+}
+
+.cancel {
+  align-self: center;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 26, 44, 0.6);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  padding: 20px var(--gutter) calc(16px + env(safe-area-inset-bottom));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--foam);
+}
+
+.sheet h2 {
+  font-size: 1.4rem;
+}
+
+.sheet p {
+  margin: 0;
+}

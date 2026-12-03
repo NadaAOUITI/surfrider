@@ -12,32 +12,30 @@ export interface SyncBadgeViewProps {
 
 /** Pure view, easy to show in every state (see the component gallery). */
 export function SyncBadgeView({ pending, online, syncing, onRetry }: SyncBadgeViewProps) {
-  if (pending === 0) {
-    return (
-      <p className={`${styles.badge} ${styles.ok}`} role="status">
-        <IconCheck size={20} /> Tout est synchronisé
-      </p>
-    )
-  }
-
-  const label = `${pending} session${pending > 1 ? 's' : ''} en attente`
-  const detail = !online ? 'hors ligne' : syncing ? 'envoi…' : null
-
+  // Live region so screen readers hear when the state changes.
   return (
-    <button
-      type="button"
-      className={`${styles.badge} ${styles.pending}`}
-      onClick={onRetry}
-      disabled={!online || syncing}
-      role="status"
-      aria-label={`${label}${detail ? `, ${detail}` : ''}. Toucher pour réessayer.`}
-    >
-      {online ? <IconSync size={20} className={syncing ? styles.spin : undefined} /> : <IconCloudOff size={20} />}
-      <span>
-        {label}
-        {detail && <span className={styles.detail}> · {detail}</span>}
-      </span>
-    </button>
+    <div role="status" aria-live="polite" className={styles.wrap}>
+      {pending === 0 ? (
+        <span className={`${styles.badge} ${styles.ok}`}>
+          <IconCheck size={20} /> Tout est synchronisé
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={`${styles.badge} ${styles.pending}`}
+          onClick={onRetry}
+          disabled={!online || syncing}
+          title="Toucher pour réessayer l’envoi"
+        >
+          {online ? <IconSync size={20} className={syncing ? styles.spin : undefined} /> : <IconCloudOff size={20} />}
+          <span>
+            {pending} session{pending > 1 ? 's' : ''} en attente
+            {!online && <span className={styles.detail}> · hors ligne</span>}
+            {online && syncing && <span className={styles.detail}> · envoi…</span>}
+          </span>
+        </button>
+      )}
+    </div>
   )
 }
 

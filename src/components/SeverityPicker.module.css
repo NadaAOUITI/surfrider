@@ -1,0 +1,35 @@
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-weight: 700;
+}
+
+.group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 3px solid var(--ocean-800);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.option {
+  min-height: var(--tap);
+  border: 0;
+  background: var(--white);
+  color: var(--ocean-900);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.option + .option {
+  border-left: 3px solid var(--ocean-800);
+}
+
+.selected {
+  background: var(--ocean-800);
+  color: var(--white);
+}

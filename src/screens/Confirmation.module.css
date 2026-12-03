@@ -1,0 +1,30 @@
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  border: 4px solid var(--ok-text);
+}
+
+.title {
+  font-size: 1.7rem;
+}
+
+.summary {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+}

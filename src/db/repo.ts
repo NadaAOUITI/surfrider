@@ -136,11 +136,43 @@ export function getUserSessions(userId: string): Promise<Session[]> {
   return db.sessions.where('[user_id+start_at]').between([userId, ''], [userId, '￿']).toArray()
 }
 
+/** The session the user logged most recently (by creation, not by surf date). */
 export async function getLastSession(userId: string): Promise<Session | undefined> {
-  return db.sessions
-    .where('[user_id+start_at]')
-    .between([userId, ''], [userId, '￿'])
-    .last()
+  const sessions = await db.sessions.where('user_id').equals(userId).sortBy('created_at')
+  return sessions.at(-1)
+}
+
+// ---------------------------------------------------------------------------
+// Running timer ("Je pars surfer"). We store the START TIMESTAMP, not a
+// counter, so the timer survives closing / reloading the app.
+// ---------------------------------------------------------------------------
+
+const META_TIMER = 'running_timer'
+
+export interface RunningTimer {
+  start_at: string
+  spot_id: string | null
+  gps: { lat: number; lng: number; accuracy: number } | null
+  /** The user picked the spot by hand: GPS must not override it. */
+  spot_manual?: boolean
+}
+
+export async function getRunningTimer(): Promise<RunningTimer | null> {
+  const entry = await db.meta.get(META_TIMER)
+  return (entry?.value as RunningTimer | undefined) ?? null
+}
+
+export async function startTimer(timer: RunningTimer): Promise<void> {
+  await db.meta.put({ key: META_TIMER, value: timer })
+}
+
+export async function updateTimer(patch: Partial<RunningTimer>): Promise<void> {
+  const current = await getRunningTimer()
+  if (current) await db.meta.put({ key: META_TIMER, value: { ...current, ...patch } })
+}
+
+export async function clearTimer(): Promise<void> {
+  await db.meta.delete(META_TIMER)
 }
 
 /** usual_duration_min = average duration of the user's plausible past sessions. */
