@@ -1,10 +1,11 @@
 // Breakout engine for "Nettoie le spot" (and the Mode Tempête overlay).
-// Plain TypeScript, one <canvas>, delta-time movement. Sizes are CSS pixels.
+// Plain TypeScript, one <canvas>, delta-time movement with sub-steps (no
+// tunnelling even at top speed). Sizes are CSS pixels.
 
 import type { PollutionType } from '../db/types'
 import type { Sfx } from './audio'
-import { drawBrick, TYPE_STYLE, waterGradient } from './draw'
-import type { Brick } from './level'
+import { drawFoamBall, drawOcean, drawPollution, drawSurfboard, TYPE_STYLE } from './draw'
+import type { Brick, WaveConfig } from './level'
 
 export interface GBrick {
   id: number
@@ -22,14 +23,18 @@ export interface GBrick {
   label?: string
 }
 
-export type Status = 'idle' | 'ready' | 'playing' | 'paused' | 'won' | 'lost'
+export type Status = 'idle' | 'ready' | 'playing' | 'paused' | 'cleared' | 'won' | 'lost'
 
 export interface Hud {
   score: number
   lives: number
+  /** Current wave. */
   broken: number
   total: number
+  /** All waves. */
+  brokenAll: number
   combo: number
+  wave: number
   status: Status
 }
 
@@ -39,8 +44,8 @@ interface Ball {
   dx: number
   dy: number
   stuck: boolean
-  stuckOffset: number
   slowUntil: number
+  trail: { x: number; y: number }[]
 }
 
 type DropKind = 'wax' | 'swell' | 'buoy'
@@ -72,10 +77,15 @@ interface Fx {
   dur: number
   text?: string
 }
+interface Callout {
+  text: string
+  t0: number
+  prio: number
+}
 
 export interface EngineOptions {
   bricks: GBrick[]
-  /** Draw the bricks and the water background (false in Mode Tempête: the page is the wall). */
+  /** Draw the bricks and the ocean (false in Mode Tempête: the page is the wall). */
   drawWorld: boolean
   /** Ceiling (below the HUD). */
   top: number
@@ -84,22 +94,41 @@ export interface EngineOptions {
   sfx: Sfx
   onHud: (hud: Hud) => void
   onBreak?: (b: GBrick) => void
+  wave?: WaveConfig
+  /** Number of waves (the last one ends the game with "won"). */
+  waves?: number
 }
 
 const BALL_R = 7
-const BOARD_H = 14
+const BOARD_H = 15
 const LIVES = 3
 const MAX_LIVES = 5
 const BONUS_CHANCE = 0.12
 const WAX_S = 10
 const SLOW_S = 3
-const KEY_SPEED = 900 // px/s
-const MAX_ANGLE = (65 * Math.PI) / 180
+const KEY_SPEED = 950 // px/s
+const MAX_ANGLE = (62 * Math.PI) / 180
+/** Never slower than this vertical share of the speed (no endless horizontal bounces). */
+const MIN_DY = 0.3
+/** Speed ramp: +1 % per brick hit, +0.3 %/s while playing, capped. Total speed ≤ 1.85 × base. */
+const RAMP_PER_HIT = 0.01
+const RAMP_PER_S = 0.003
+const MAX_SPEED_MUL = 1.85
+const CALLOUT_S = 0.9
+const MAX_CALLOUTS = 2
+const MAX_LABELS = 2
 
-const BONUS_STYLE: Record<DropKind, { label: string; fill: string; text: string }> = {
-  wax: { label: 'Wax', fill: '#ffc857', text: '#0b2545' },
-  swell: { label: 'Houle', fill: '#13c4a3', text: '#0b2545' },
-  buoy: { label: 'Bouée', fill: '#ff6b4a', text: '#0b2545' },
+const BONUS_STYLE: Record<DropKind, { label: string; fill: string }> = {
+  wax: { label: 'Wax', fill: '#ffc857' },
+  swell: { label: 'Houle', fill: '#13c4a3' },
+  buoy: { label: 'Bouée', fill: '#ff6b4a' },
+}
+
+const COMBO_TEXT: Record<number, string> = {
+  3: 'Bien joué !',
+  5: 'Vague parfaite ! ×5',
+  8: 'Tube parfait ! ×8',
+  12: 'Océan sauvé ! ×12',
 }
 
 export class Engine {
@@ -111,23 +140,35 @@ export class Engine {
   lives = LIVES
   combo = 0
   broken = 0
+  brokenAll = 0
+  wave = 1
   bricks: GBrick[]
   tide: boolean
   private o: EngineOptions
+  private cfg: WaveConfig
   private balls: Ball[] = []
-  private board = { x: 0, w: 100, targetW: 100, target: 0 }
+  private board = { x: 0, w: 0, target: 0, v: 0 }
   private waxUntil = 0
   private keys = { left: false, right: false }
   private drops: Drop[] = []
   private bubbles: Bubble[] = []
   private particles: Particle[] = []
   private fx: Fx[] = []
+  private callouts: Callout[] = []
+  private lastCallout = -10
+  private milestones = new Set<number>()
+  private flashes = new Map<number, number>()
   private shakeUntil = 0
+  private freeze = 0
+  private ramp = 0
+  private driftY = 0
+  private pausedFrom: Status = 'playing'
 
   constructor(o: EngineOptions) {
     this.o = o
     this.bricks = o.bricks
     this.tide = o.tide
+    this.cfg = o.wave ?? { name: '', speed: 1, drift: 0 }
   }
 
   get total() {
@@ -135,6 +176,9 @@ export class Engine {
   }
   get cleaned() {
     return this.total ? this.broken / this.total : 0
+  }
+  private get calm() {
+    return this.o.reducedMotion
   }
 
   // --- Setup ---------------------------------------------------------------------------
@@ -146,30 +190,49 @@ export class Engine {
     this.board.target = this.board.x
     this.W = W
     this.H = H
-    const base = Math.max(72, Math.min(150, W * 0.2))
-    this.board.targetW = this.waxUntil > this.t ? base * 1.6 : base
-    if (!this.board.w || this.board.w === 100) this.board.w = this.board.targetW
-    if (rects) for (const b of this.bricks) Object.assign(b, rects.get(b.id) ?? {})
+    if (!this.board.w) this.board.w = this.baseBoardW()
+    if (rects) {
+      for (const b of this.bricks) {
+        const r = rects.get(b.id)
+        if (r) Object.assign(b, r, { y: r.y + this.driftY })
+      }
+    }
   }
 
   private baseBoardW() {
     return Math.max(72, Math.min(150, this.W * 0.2))
   }
 
-  /** Start (or restart after "Jouer"): ball on the board, waiting for launch. */
+  /** "Jouer": ball on the board, waiting for launch. */
   start() {
     this.status = 'ready'
     this.balls = [this.newStuckBall()]
     this.emit()
   }
 
+  /** Next wave: new bricks, a short breather on the speed, same score and lives. */
+  loadWave(bricks: GBrick[], cfg: WaveConfig, rects: Map<number, { x: number; y: number; w: number; h: number }>) {
+    this.bricks = bricks
+    this.cfg = cfg
+    this.wave += 1
+    this.broken = 0
+    this.driftY = 0
+    this.ramp *= 0.5
+    this.milestones.clear()
+    this.drops = []
+    this.bubbles = []
+    this.combo = 0
+    this.resize(this.W, this.H, rects)
+    this.start()
+  }
+
   private newStuckBall(): Ball {
-    return { x: this.board.x, y: 0, dx: 0, dy: -1, stuck: true, stuckOffset: 0, slowUntil: 0 }
+    return { x: this.board.x, y: 0, dx: 0, dy: -1, stuck: true, slowUntil: 0, trail: [] }
   }
 
   launch() {
     this.o.sfx.unlock()
-    if (this.status === 'paused' || this.status === 'idle' || this.status === 'won' || this.status === 'lost') return
+    if (this.status !== 'ready' && this.status !== 'playing') return
     let launched = false
     for (const b of this.balls) {
       if (!b.stuck) continue
@@ -195,7 +258,6 @@ export class Engine {
       this.emit()
     }
   }
-  private pausedFrom: Status = 'playing'
 
   // --- Controls --------------------------------------------------------------------------
 
@@ -208,15 +270,20 @@ export class Engine {
 
   // --- Loop ------------------------------------------------------------------------------
 
-  boardY() {
-    const pad = Math.max(44, this.H * 0.08)
-    const bob = this.tide && !this.o.reducedMotion ? 6 * Math.sin((2 * Math.PI * this.t) / 4) : 0
-    return this.H - pad + bob
+  /** y of the beach waterline. */
+  shoreY() {
+    return this.H - Math.max(40, this.H * 0.07)
   }
 
+  boardY() {
+    const bob = this.tide && !this.calm ? 6 * Math.sin((2 * Math.PI * this.t) / 4) : 0
+    return this.shoreY() - 22 + bob
+  }
+
+  /** px/s: base from the screen height, × wave, × ramp (capped). */
   speed() {
-    const base = Math.max(280, Math.min(520, Math.min(this.W, this.H) * 0.75))
-    return base * (1 + 0.4 * this.cleaned)
+    const base = Math.max(380, Math.min(560, this.H * 0.62))
+    return base * Math.min(MAX_SPEED_MUL, this.cfg.speed * (1 + this.ramp))
   }
 
   update(dtRaw: number) {
@@ -224,25 +291,47 @@ export class Engine {
     if (this.status === 'paused') return
     this.t += dt
     this.updateEffects(dt)
+    if (this.freeze > 0) {
+      // hit-stop: a few ms of stillness on heavy impacts
+      this.freeze -= dt
+      return
+    }
     if (this.status !== 'playing' && this.status !== 'ready') return
 
-    // board
+    // board (with tilt from its speed)
     const kd = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0)
     if (kd) this.board.target = this.board.x + kd * KEY_SPEED * dt
-    this.board.targetW = this.waxUntil > this.t ? this.baseBoardW() * 1.6 : this.baseBoardW()
-    this.board.w += (this.board.targetW - this.board.w) * Math.min(1, dt * 8)
+    const targetW = this.waxUntil > this.t ? this.baseBoardW() * 1.6 : this.baseBoardW()
+    this.board.w += (targetW - this.board.w) * Math.min(1, dt * 8)
     const half = this.board.w / 2
     this.board.target = Math.max(half, Math.min(this.W - half, this.board.target))
+    const prevX = this.board.x
     this.board.x += (this.board.target - this.board.x) * Math.min(1, dt * 25)
+    this.board.v += ((this.board.x - prevX) / dt - this.board.v) * Math.min(1, dt * 10)
     const by = this.boardY()
+
+    if (this.status === 'playing') {
+      this.ramp = Math.min(MAX_SPEED_MUL - 1, this.ramp + RAMP_PER_S * dt)
+      // Courant fort / Marée noire: the wall drifts down, never past ~mid-screen
+      if (this.cfg.drift > 0) {
+        const lowest = Math.max(0, ...this.bricks.filter((b) => b.alive).map((b) => b.y + b.h))
+        const step = this.cfg.drift * dt
+        if (lowest + step < this.shoreY() * 0.6) {
+          this.driftY += step
+          for (const b of this.bricks) b.y += step
+        }
+      }
+    }
 
     // balls
     for (const ball of this.balls) {
       if (ball.stuck) {
-        ball.x = this.board.x + ball.stuckOffset
+        ball.x = this.board.x
         ball.y = by - BOARD_H / 2 - BALL_R - 1
         continue
       }
+      ball.trail.push({ x: ball.x, y: ball.y })
+      if (ball.trail.length > 8) ball.trail.shift()
       const s = this.speed() * (ball.slowUntil > this.t ? 0.55 : 1)
       const dist = s * dt
       const steps = Math.max(1, Math.ceil(dist / (BALL_R * 0.6)))
@@ -253,12 +342,13 @@ export class Engine {
         this.collideBoard(ball, by)
         if (this.collideBricks(ball)) break
       }
+      if (this.status !== 'playing') break
     }
 
     // lost balls
     const before = this.balls.length
     this.balls = this.balls.filter((b) => b.y - BALL_R < this.H + 10)
-    if (before && !this.balls.length) this.loseLife()
+    if (before && !this.balls.length && this.status === 'playing') this.loseLife()
 
     // falling bubbles and bonuses
     for (const b of this.bubbles) {
@@ -267,9 +357,10 @@ export class Engine {
     }
     this.bubbles = this.bubbles.filter((b) => {
       if (this.caught(b.x, b.y, 8, by)) {
-        this.addScore(25)
+        this.score += 25 * this.wave
         this.o.sfx.bonus()
-        this.label(b.x, by - 30, '+25 mousse attrapée')
+        this.label(b.x, by - 30, `+${25 * this.wave} mousse attrapée`)
+        this.emit()
         return false
       }
       return b.y < this.H + 20
@@ -288,13 +379,23 @@ export class Engine {
     return y + r >= by - BOARD_H / 2 && y - r <= by + BOARD_H / 2 && Math.abs(x - this.board.x) <= this.board.w / 2 + r
   }
 
+  /** Keep a minimum vertical speed so the ball never bounces forever left/right. */
+  private fixAngle(b: Ball) {
+    if (Math.abs(b.dy) < MIN_DY) {
+      b.dy = (b.dy < 0 ? -1 : 1) * MIN_DY
+      b.dx = (b.dx < 0 ? -1 : 1) * Math.sqrt(1 - MIN_DY * MIN_DY)
+    }
+  }
+
   private collideWalls(b: Ball) {
     if (b.x < BALL_R) {
       b.x = BALL_R
       b.dx = Math.abs(b.dx)
+      this.fixAngle(b)
     } else if (b.x > this.W - BALL_R) {
       b.x = this.W - BALL_R
       b.dx = -Math.abs(b.dx)
+      this.fixAngle(b)
     }
     if (b.y < this.o.top + BALL_R) {
       b.y = this.o.top + BALL_R
@@ -337,6 +438,7 @@ export class Engine {
         ball.dy = ball.y < br.y + br.h / 2 ? -Math.abs(ball.dy) : Math.abs(ball.dy)
         ball.y += ball.dy * penY
       }
+      this.fixAngle(ball)
       this.hitBrick(br, ball)
       return true
     }
@@ -346,25 +448,31 @@ export class Engine {
   private hitBrick(br: GBrick, ball: Ball) {
     br.hits -= 1
     this.combo += 1
+    this.ramp = Math.min(MAX_SPEED_MUL - 1, this.ramp + RAMP_PER_HIT)
+    this.flashes.set(br.id, this.t)
     const cx = br.x + br.w / 2
     const cy = br.y + br.h / 2
     const color = br.type ? TYPE_STYLE[br.type].fill : '#ffffff'
-    this.burst(cx, cy, color, br.hits > 0 ? 4 : 10)
+    this.burst(cx, cy, color, br.hits > 0 ? 5 : 14)
     // Film huileux: slows the ball (it turns dark) for 3 s, on every touch.
     if (br.type === 'film_huileux') ball.slowUntil = this.t + SLOW_S
     if (br.hits > 0) {
-      this.addScore(5)
+      this.score += 5 * this.wave
       this.o.sfx.hit()
       this.emit()
       return
     }
     br.alive = false
     this.broken += 1
-    this.addScore(10 * br.maxHits * this.multiplier())
+    this.brokenAll += 1
+    this.score += 10 * br.maxHits * this.multiplier() * this.wave
     this.o.sfx.pop(this.combo)
     this.fx.push({ kind: 'ripple', x: cx, y: cy, t0: this.t, dur: 0.7 })
     if (br.label) this.label(cx, cy, br.label)
-    if (br.maxHits > 1 && !this.o.reducedMotion) this.shakeUntil = this.t + 0.18
+    if (br.maxHits > 1 && !this.calm) {
+      this.shakeUntil = this.t + 0.18
+      this.freeze = 0.045
+    }
     switch (br.type) {
       case 'mousse':
         this.bubbles.push({ x: cx - br.w / 4, y: cy, phase: 0 }, { x: cx + br.w / 4, y: cy, phase: Math.PI })
@@ -380,11 +488,19 @@ export class Engine {
       const kinds: DropKind[] = ['wax', 'swell', 'buoy']
       this.drops.push({ kind: kinds[Math.floor(Math.random() * 3)], x: cx, y: cy })
     }
+    this.encourage(br)
     this.o.onBreak?.(br)
     if (this.broken === this.total) {
-      this.status = 'won'
       this.balls = []
-      this.o.sfx.chime()
+      this.drops = []
+      this.bubbles = []
+      if (this.wave >= (this.o.waves ?? 1)) {
+        this.status = 'won'
+        this.o.sfx.chime()
+      } else {
+        this.status = 'cleared'
+        this.o.sfx.chime()
+      }
     }
     this.emit()
   }
@@ -394,8 +510,38 @@ export class Engine {
     return Math.min(8, Math.max(1, this.combo))
   }
 
-  private addScore(n: number) {
-    this.score += n
+  // --- Encouragement ------------------------------------------------------------------
+
+  /** Big centred message. Max 2 on screen, 0.5 s cooldown; important ones (prio 2) always pass. */
+  say(text: string, prio = 1) {
+    if (prio < 2 && this.t - this.lastCallout < 0.5) return
+    this.callouts = this.callouts.filter((c) => this.t - c.t0 < CALLOUT_S)
+    if (this.callouts.length >= MAX_CALLOUTS) {
+      const weakest = this.callouts.reduce((a, c) => (c.prio <= a.prio ? c : a))
+      if (weakest.prio > prio) return
+      this.callouts = this.callouts.filter((c) => c !== weakest)
+    }
+    this.callouts.push({ text, t0: this.t, prio })
+    this.lastCallout = this.t
+  }
+
+  private encourage(br: GBrick) {
+    const left = this.total - this.broken
+    const ocean = this.o.drawWorld
+    if (left === 1) return this.say(ocean ? 'Dernier déchet !' : 'Dernier morceau !', 2)
+    for (const [k, text] of [
+      [0.75, ocean ? 'Plus que quelques déchets !' : 'Le site s’effondre !'],
+      [0.5, ocean ? 'La moitié ! L’eau s’éclaircit' : 'La moitié du site à terre !'],
+      [0.25, ocean ? '25 % du spot nettoyé !' : 'Ça commence à craquer !'],
+    ] as const) {
+      if (this.cleaned >= k && !this.milestones.has(k)) {
+        this.milestones.add(k)
+        return this.say(text, 2)
+      }
+    }
+    const c = COMBO_TEXT[this.combo] ?? (this.combo > 12 && this.combo % 4 === 0 ? `Incroyable ! ×${this.combo}` : null)
+    if (c) return this.say(c, 1)
+    if (br.maxHits >= 3) this.say('Tenace, celui-là !', 0)
   }
 
   private applyBonus(d: Drop) {
@@ -408,7 +554,7 @@ export class Engine {
       const src = this.balls.find((b) => !b.stuck) ?? this.balls[0]
       if (src) {
         const a = Math.atan2(src.dx, -src.dy) + 0.5
-        this.balls.push({ ...src, stuck: false, dx: Math.sin(a), dy: -Math.abs(Math.cos(a)) })
+        this.balls.push({ ...src, trail: [], stuck: false, dx: Math.sin(a), dy: -Math.abs(Math.cos(a)) })
       }
       this.label(this.board.x, by - 30, 'Houle : une balle de plus !')
     } else {
@@ -423,11 +569,13 @@ export class Engine {
     this.combo = 0
     this.drops = []
     this.waxUntil = 0
+    this.ramp *= 0.4 // breather after a lost board
     if (this.lives <= 0) {
       this.status = 'lost'
       this.o.sfx.gameOver()
     } else {
       this.o.sfx.lifeLost()
+      this.say(this.lives > 1 ? 'Pas grave, on y retourne !' : 'Dernière planche, concentre-toi !', 2)
       this.status = 'ready'
       this.balls = [this.newStuckBall()]
     }
@@ -435,23 +583,27 @@ export class Engine {
   }
 
   private label(x: number, y: number, text: string) {
-    this.fx.push({ kind: 'label', x, y, t0: this.t, dur: 1.4, text })
+    // data labels: keep only the newest ones so they never cover the game
+    const labels = this.fx.filter((f) => f.kind === 'label')
+    if (labels.length >= MAX_LABELS) this.fx = this.fx.filter((f) => f !== labels[0])
+    this.fx.push({ kind: 'label', x, y, t0: this.t, dur: 1.2, text })
   }
 
   private burst(x: number, y: number, color: string, n: number) {
-    const count = this.o.reducedMotion ? Math.ceil(n / 3) : n
+    const count = this.calm ? Math.ceil(n / 3) : n
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2
-      const v = 60 + Math.random() * 160
+      const v = 60 + Math.random() * 180
+      const water = Math.random() < 0.45
       this.particles.push({
         x,
         y,
         vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v - 40,
+        vy: Math.sin(a) * v - 50,
         life: 0,
-        max: 0.5 + Math.random() * 0.4,
-        color: Math.random() < 0.4 ? '#f4fbfa' : color,
-        size: 2 + Math.random() * 3,
+        max: 0.45 + Math.random() * 0.4,
+        color: water ? (Math.random() < 0.5 ? '#ffffff' : '#9ee8da') : color,
+        size: water ? 1.5 + Math.random() * 2.5 : 2 + Math.random() * 3,
       })
     }
   }
@@ -461,7 +613,7 @@ export class Engine {
       p.life += dt
       p.x += p.vx * dt
       p.y += p.vy * dt
-      p.vy += 300 * dt
+      p.vy += 320 * dt
     }
     this.particles = this.particles.filter((p) => p.life < p.max)
     this.fx = this.fx.filter((f) => this.t - f.t0 < f.dur)
@@ -473,7 +625,9 @@ export class Engine {
       lives: this.lives,
       broken: this.broken,
       total: this.total,
+      brokenAll: this.brokenAll,
       combo: this.combo,
+      wave: this.wave,
       status: this.status,
     })
   }
@@ -483,16 +637,16 @@ export class Engine {
   draw(ctx: CanvasRenderingContext2D) {
     const { W, H } = this
     ctx.save()
-    if (this.o.drawWorld) {
-      ctx.fillStyle = waterGradient(ctx, H, this.cleaned)
-      ctx.fillRect(0, 0, W, H)
-    } else {
-      ctx.clearRect(0, 0, W, H)
-    }
+    if (this.o.drawWorld) drawOcean(ctx, W, H, this.t, this.cleaned, this.shoreY(), this.calm)
+    else ctx.clearRect(0, 0, W, H)
     if (this.shakeUntil > this.t) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6)
 
     if (this.o.drawWorld) {
-      for (const b of this.bricks) if (b.alive && b.data) drawBrick(ctx, b.data, b, b.hits)
+      for (const b of this.bricks) {
+        if (!b.alive || !b.data) continue
+        const since = this.t - (this.flashes.get(b.id) ?? -1)
+        drawPollution(ctx, b.data, b, b.hits, b.maxHits, this.t, since < 0.1 ? 0.7 * (1 - since / 0.1) : 0, this.calm)
+      }
     }
 
     for (const f of this.fx) this.drawFx(ctx, f)
@@ -512,11 +666,11 @@ export class Engine {
       ctx.fillStyle = 'rgba(244,251,250,0.35)'
       ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.arc(x, b.y, 8, 0, Math.PI * 2)
+      ctx.arc(x, b.y, 9, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
       ctx.beginPath()
-      ctx.arc(x - 2.5, b.y - 2.5, 2, 0, Math.PI * 2)
+      ctx.arc(x - 3, b.y - 3, 2.2, 0, Math.PI * 2)
       ctx.fillStyle = '#ffffff'
       ctx.fill()
     }
@@ -524,85 +678,59 @@ export class Engine {
     for (const d of this.drops) {
       const st = BONUS_STYLE[d.kind]
       ctx.font = '800 12px Inter, system-ui, sans-serif'
-      const w = ctx.measureText(st.label).width + 18
+      const w = ctx.measureText(st.label).width + 20
       ctx.beginPath()
-      ctx.roundRect(d.x - w / 2, d.y - 11, w, 22, 11)
+      ctx.roundRect(d.x - w / 2, d.y - 12, w, 24, 12)
       ctx.fillStyle = st.fill
       ctx.fill()
       ctx.lineWidth = 2
       ctx.strokeStyle = '#0b2545'
       ctx.stroke()
-      ctx.fillStyle = st.text
+      ctx.fillStyle = '#0b2545'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillText(st.label, d.x, d.y + 1)
     }
 
-    if (this.status !== 'idle') this.drawBoard(ctx)
+    // encouragement: under the board and the ball, never hiding them
+    this.drawCallouts(ctx)
 
-    for (const b of this.balls) {
-      const slow = b.slowUntil > this.t
-      ctx.beginPath()
-      ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2)
-      ctx.fillStyle = slow ? '#2d2a3e' : '#ffffff'
-      ctx.fill()
-      ctx.lineWidth = 2.5
-      ctx.strokeStyle = slow ? '#ffc857' : '#13c4a3'
-      ctx.stroke()
-      if (!slow) {
-        ctx.beginPath()
-        ctx.arc(b.x - 2, b.y - 2, 2, 0, Math.PI * 2)
-        ctx.fillStyle = '#d4f4ec'
-        ctx.fill()
-      }
+    if (this.status !== 'idle') {
+      const tilt = this.calm ? 0 : Math.max(-0.15, Math.min(0.15, this.board.v / 3000))
+      drawSurfboard(ctx, this.board.x, this.boardY(), this.board.w, BOARD_H, tilt, this.waxUntil > this.t)
     }
+    for (const b of this.balls) drawFoamBall(ctx, b.x, b.y, BALL_R, b.stuck ? [] : b.trail, b.slowUntil > this.t)
     ctx.restore()
   }
 
-  /** Surfboard: pointed nose on the right, rounded tail, stringer and fin. */
-  private drawBoard(ctx: CanvasRenderingContext2D) {
-    const y = this.boardY()
-    const w = this.board.w
-    const h = BOARD_H
-    const x0 = this.board.x - w / 2
-    const x1 = this.board.x + w / 2
-    ctx.save()
-    ctx.beginPath()
-    ctx.moveTo(x0 + h * 0.6, y - h / 2)
-    ctx.lineTo(x1 - w * 0.22, y - h / 2)
-    ctx.quadraticCurveTo(x1 - w * 0.05, y - h / 2, x1, y)
-    ctx.quadraticCurveTo(x1 - w * 0.05, y + h / 2, x1 - w * 0.22, y + h / 2)
-    ctx.lineTo(x0 + h * 0.6, y + h / 2)
-    ctx.quadraticCurveTo(x0, y + h / 2, x0, y)
-    ctx.quadraticCurveTo(x0, y - h / 2, x0 + h * 0.6, y - h / 2)
-    ctx.closePath()
-    ctx.fillStyle = this.waxUntil > this.t ? '#ffc857' : '#ff6b4a'
-    ctx.fill()
-    ctx.lineWidth = 2
-    ctx.strokeStyle = '#0b2545'
-    ctx.stroke()
-    // stringer
-    ctx.beginPath()
-    ctx.moveTo(x0 + h * 0.6, y)
-    ctx.lineTo(x1 - w * 0.08, y)
-    ctx.strokeStyle = '#f4fbfa'
-    ctx.lineWidth = 2
-    ctx.stroke()
-    // fin
-    ctx.beginPath()
-    ctx.moveTo(x0 + w * 0.12, y + h / 2)
-    ctx.lineTo(x0 + w * 0.18, y + h / 2 + 7)
-    ctx.lineTo(x0 + w * 0.24, y + h / 2)
-    ctx.fillStyle = '#0b2545'
-    ctx.fill()
-    ctx.restore()
+  private drawCallouts(ctx: CanvasRenderingContext2D) {
+    const live = this.callouts.filter((c) => this.t - c.t0 < CALLOUT_S)
+    const baseY = this.shoreY() * 0.66
+    live.forEach((c, i) => {
+      const k = (this.t - c.t0) / CALLOUT_S
+      const pop = this.calm ? 1 : k < 0.15 ? 0.7 + 2 * k : 1
+      ctx.save()
+      ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1
+      ctx.translate(this.W / 2, baseY - i * 40 - (this.calm ? 0 : k * 18))
+      ctx.scale(pop, pop)
+      ctx.font = `800 ${this.W < 420 ? 22 : 28}px "Bricolage Grotesque", Inter, system-ui, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = 6
+      ctx.strokeStyle = '#0b2545'
+      ctx.strokeText(c.text, 0, 0)
+      ctx.fillStyle = c.prio >= 2 ? '#ffc857' : '#ffffff'
+      ctx.fillText(c.text, 0, 0)
+      ctx.restore()
+    })
   }
 
   private drawFx(ctx: CanvasRenderingContext2D, f: Fx) {
     const k = (this.t - f.t0) / f.dur // 0 → 1
     switch (f.kind) {
       case 'ripple': {
-        ctx.strokeStyle = `rgba(19,196,163,${0.8 * (1 - k)})`
+        ctx.strokeStyle = `rgba(158,232,218,${0.85 * (1 - k)})`
         ctx.lineWidth = 3
         for (const r of [10 + 50 * k, 4 + 30 * k]) {
           ctx.beginPath()
@@ -622,7 +750,7 @@ export class Engine {
         break
       }
       case 'smell': {
-        ctx.strokeStyle = `rgba(190,160,240,${0.9 * (1 - k)})`
+        ctx.strokeStyle = `rgba(170,200,70,${0.9 * (1 - k)})`
         ctx.lineWidth = 3
         for (const dx of [-14, 0, 14]) {
           ctx.beginPath()
@@ -638,16 +766,16 @@ export class Engine {
       }
       case 'label': {
         ctx.globalAlpha = Math.min(1, (1 - k) * 2)
-        ctx.font = '700 13px Inter, system-ui, sans-serif'
+        ctx.font = '700 12px Inter, system-ui, sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         const text = f.text ?? ''
         const w = ctx.measureText(text).width + 14
         const x = Math.max(w / 2 + 4, Math.min(this.W - w / 2 - 4, f.x))
-        const y = f.y - 18 - k * 16
+        const y = f.y - 18 - k * 14
         ctx.fillStyle = 'rgba(255,255,255,0.95)'
         ctx.beginPath()
-        ctx.roundRect(x - w / 2, y - 11, w, 22, 8)
+        ctx.roundRect(x - w / 2, y - 10, w, 20, 8)
         ctx.fill()
         ctx.fillStyle = '#0b2545'
         ctx.fillText(text, x, y + 1)

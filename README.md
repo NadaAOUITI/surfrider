@@ -95,7 +95,17 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   attraper) · Couleur de l’eau (tache à l’écran 2 s) · Odeur (ondulation) · Animaux morts (brique grise
   « ? », non graphique). Gravité 2/3 : +1/+2 coups (fissures).
 - **Mécaniques** : angle selon le point d’impact sur la planche, houle (la planche ondule, désactivable),
-  bonus Wax / Houle (2ᵉ balle) / Bouée (vie), 3 vies, combo ×8, vitesse qui augmente, record par spot.
+  bonus Wax / Houle (2ᵉ balle) / Bouée (vie), 3 vies, combo ×8, record par spot.
+- **3 vagues** : Marée calme (le spot choisi) → Courant fort → Marée noire (les spots voisins les plus
+  proches, toujours de vrais signalements ; sinon « Les déchets reviennent ! »). Vitesse de base selon
+  l’écran, +1 % par touche et +0,3 %/s (plafond ×1,85), un peu de répit après une vie perdue ou une
+  vague. À partir de la vague 2 le mur descend lentement ; en Marée noire le pétrole résiste un coup de plus.
+  Score multiplié par le numéro de vague.
+- **Visuel** : vue d’en haut d’un vrai spot (houle qui roule vers la plage, écume qui monte et descend
+  sur le sable), vraies bouteilles, nappes irisées, mousse, eau trouble, nuage d’odeur ; planche de surf
+  qui s’incline, goutte d’écume avec traînée.
+- **Encouragements** : « Bien joué ! », « Tube parfait ! ×8 », « La moitié ! L’eau s’éclaircit »,
+  « Dernier déchet ! », « Pas grave, on y retourne ! »… 2 messages max à l’écran, jamais devant la balle.
 - **Finitions** : particules, secousse, ondes d’eau propre, sons Web Audio (coupables), fond qui passe
   de trouble à turquoise, `prefers-reduced-motion` respecté, pause (bouton, Échap/P, onglet masqué).
 - **Mode Tempête** : la vraie page d’accueil devient le mur : chaque mot, bouton et le logo sont des

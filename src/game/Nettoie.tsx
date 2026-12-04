@@ -18,7 +18,7 @@ import { Sfx } from './audio'
 import { useGameData, type GameData } from './data'
 import { brickRect, wallGeometry } from './draw'
 import { Engine, type GBrick, type Hud } from './engine'
-import { buildLevel, summarizeSpots, type Level } from './level'
+import { buildCampaign, summarizeSpots, WAVES, type Level } from './level'
 import { Hearts, MuteButton } from './ui'
 import g from './nettoie.module.css'
 
@@ -28,6 +28,31 @@ const TIDE_KEY = 'nettoie_houle'
 const bestKey = (level: Level) => `nettoie_best_${level.spot_id ?? 'exemple'}`
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const pl = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`
+
+/** Engine bricks of a level (positions come from rectsFor). */
+function toGBricks(level: Level): GBrick[] {
+  return level.bricks.map((b) => ({
+    id: b.id,
+    x: 0,
+    y: 0,
+    w: 0,
+    h: 0,
+    hits: b.hits,
+    maxHits: b.hits,
+    type: b.type,
+    alive: true,
+    data: b,
+    label:
+      level.kind === 'sample'
+        ? 'Exemple'
+        : `${b.source.spot_id === level.spot_id ? 'Signalé le' : `${b.source.spot_name} ·`} ${b.source.date} · gravité ${b.source.severity}`,
+  }))
+}
+
+function rectsFor(level: Level, w: number, h: number) {
+  const geo = wallGeometry(w, level.cols, h, level.rows)
+  return new Map(level.bricks.map((b) => [b.id, brickRect(b, geo)]))
+}
 
 export default function Nettoie({ route }: { route: GameRoute }) {
   const data = useGameData()
@@ -57,10 +82,11 @@ type Phase = 'start' | 'play' | 'end'
 
 function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
   const spotsWithData = useMemo(() => summarizeSpots(data.reports), [data.reports])
-  const level = useMemo(() => {
+  const levels = useMemo(() => {
     const spot = spotId ? data.spots.find((s) => s.id === spotId) : null
-    return buildLevel(data.reports, spotId, spot ? { name: spot.name, lat: spot.lat, lng: spot.lng } : null)
+    return buildCampaign(data.reports, spotId, spot ? { name: spot.name, lat: spot.lat, lng: spot.lng } : null)
   }, [data, spotId])
+  const level = levels[0]
 
   const options = useMemo(() => {
     const list = spotsWithData.map((s) => ({ id: s.spot_id, label: `${s.spot_name} (${s.reports})` }))
@@ -73,7 +99,16 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
   const [tide, setTide] = useState(() => localStorage.getItem(TIDE_KEY) !== '0')
   const [phase, setPhase] = useState<Phase>('start')
   const [round, setRound] = useState(0)
-  const [hud, setHud] = useState<Hud>({ score: 0, lives: 3, broken: 0, total: level.bricks.length, combo: 0, status: 'idle' })
+  const [hud, setHud] = useState<Hud>({
+    score: 0,
+    lives: 3,
+    broken: 0,
+    total: level.bricks.length,
+    brokenAll: 0,
+    combo: 0,
+    wave: 1,
+    status: 'idle',
+  })
   const engine = useRef<Engine | null>(null)
   const [best, setBest] = useState(() => Number(localStorage.getItem(bestKey(level)) ?? 0))
   const [record, setRecord] = useState(false)
@@ -104,6 +139,20 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
     return () => clearTimeout(id)
   }, [hud.status, phase, level])
 
+  // Wave cleared → banner, then the next wave (after 2.2 s, or on tap).
+  const nextWave = useCallback(() => {
+    const eng = engine.current
+    if (!eng || eng.status !== 'cleared') return
+    const lvl = levels[eng.wave]
+    if (lvl) eng.loadWave(toGBricks(lvl), WAVES[eng.wave], rectsFor(lvl, eng.W, eng.H))
+  }, [levels])
+  useEffect(() => {
+    if (phase !== 'play' || hud.status !== 'cleared') return
+    const id = setTimeout(nextWave, 2200)
+    return () => clearTimeout(id)
+  }, [hud.status, phase, nextWave])
+  const upcoming = hud.status === 'cleared' ? levels[hud.wave] : null
+
   const play = () => {
     sfx.unlock()
     if (phase === 'end') {
@@ -117,6 +166,9 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
 
   const paused = hud.status === 'paused'
   const pct = hud.total ? Math.round((100 * hud.broken) / hud.total) : 0
+  const waveLevel = levels[hud.wave - 1] ?? level
+  // spots visited during the run (wave 1 + reached neighbours)
+  const visited = [...new Set(levels.slice(0, hud.wave).map((l) => l.spot_name))]
 
   return (
     <div className={g.page}>
@@ -135,8 +187,8 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
         <div className={g.titles}>
           <h1 className={g.title}>Nettoie le spot</h1>
           <p className={g.subtitle}>
-            {level.kind === 'sample' ? 'Niveau d’exemple' : level.spot_name}
-            {level.kind === 'region' && <span className={g.tag}>Région</span>}
+            {waveLevel.kind === 'sample' ? 'Niveau d’exemple' : waveLevel.spot_name}
+            {waveLevel.kind === 'region' && <span className={g.tag}>Région</span>}
           </p>
         </div>
       </header>
@@ -144,7 +196,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
       <div className={g.arena}>
         <Playfield
           key={round}
-          level={level}
+          levels={levels}
           sfx={sfx}
           tide={tide}
           active={phase === 'play'}
@@ -160,7 +212,12 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
               {hud.combo >= 2 && <small> ×{Math.min(8, hud.combo)}</small>}
             </span>
             <Hearts lives={hud.lives} />
-            <span className={g.hudPct}>{pct} % nettoyé</span>
+            <span className={g.hudPct}>
+              <span className={g.hudWave} aria-label={`Vague ${hud.wave} sur ${levels.length}`}>
+                <span className={g.hudWaveWord}>Vague </span>🌊{hud.wave}/{levels.length}
+              </span>{' '}
+              {pct} %
+            </span>
             <span className={g.hudButtons}>
               <MuteButton muted={muted} onToggle={toggleMute} />
               <button
@@ -179,6 +236,18 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
           <p className={g.launchHint} aria-live="polite">
             Touche l’écran ou appuie sur Espace pour lancer
           </p>
+        )}
+
+        {phase === 'play' && upcoming && (
+          <button type="button" className={g.waveBanner} onClick={nextWave} aria-live="assertive">
+            <span className={g.waveDone}>Vague {hud.wave} nettoyée ! Bien joué 🌊</span>
+            <strong>
+              Vague {hud.wave + 1}/{levels.length} : {WAVES[hud.wave]?.name}
+            </strong>
+            <span>{upcoming.kind === 'sample' ? 'Niveau d’exemple' : upcoming.spot_name}</span>
+            {upcoming.note && <span className={g.waveNote}>{upcoming.note}</span>}
+            <small>Plus rapide · touche pour continuer</small>
+          </button>
         )}
 
         {phase === 'play' && paused && (
@@ -221,7 +290,8 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
                 )}
               </p>
               <ul className={g.rules}>
-                <li>Chaque brique est un vrai signalement de pollution : casse-les pour nettoyer le spot.</li>
+                <li>Chaque déchet est un vrai signalement de pollution : casse-les pour nettoyer le spot.</li>
+                <li>3 vagues de plus en plus rapides : Marée calme, Courant fort, Marée noire.</li>
                 <li>Déplace ta planche (doigt, souris ou ← →), ne laisse pas tomber la goutte d’écume.</li>
                 <li>Attrape la mousse et les bonus : Wax, Houle, Bouée.</li>
               </ul>
@@ -270,16 +340,22 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
         {phase === 'end' && (
           <div className={g.overlay}>
             <div className={g.card} role="dialog" aria-modal="true" aria-labelledby="end-title">
-              <h2 id="end-title">{hud.status === 'won' ? 'Spot nettoyé ! 🌊' : 'Plus de planche…'}</h2>
+              <h2 id="end-title">{hud.status === 'won' ? 'Océan nettoyé ! 🌊 Bravo !' : `Plus de planche… vague ${hud.wave}/${levels.length}`}</h2>
               <p className={g.lead}>
-                Tu as nettoyé <b>{pl(hud.broken, 'signalement')}</b> à <b>{level.spot_name}</b>
-                {level.kind !== 'sample' && (
+                Tu as nettoyé <b>{pl(hud.brokenAll, 'signalement')}</b> à <b>{visited[0]}</b>
+                {visited.length > 1 && (
                   <>
-                    , déclarés par <b>{pl(level.surfers, 'surfeur')}</b>
+                    {' '}
+                    et <b>{pl(visited.length - 1, 'spot voisin', 'spots voisins')}</b>
                   </>
                 )}
                 .
               </p>
+              {level.kind !== 'sample' && (
+                <p>
+                  À {level.spot_name} : {pl(level.reports, 'signalement')} déclarés par {pl(level.surfers, 'surfeur')}.
+                </p>
+              )}
               <p>Chaque signalement aide Surfrider à demander une surveillance de la qualité de l’eau toute l’année.</p>
               <p className={g.score}>
                 Score : <b>{hud.score}</b>
@@ -311,7 +387,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
 
 /** The canvas: owns the engine, the animation loop, resizing and the controls. */
 function Playfield({
-  level,
+  levels,
   sfx,
   tide,
   active,
@@ -319,7 +395,7 @@ function Playfield({
   engineRef,
   onHud,
 }: {
-  level: Level
+  levels: Level[]
   sfx: Sfx
   tide: boolean
   active: boolean
@@ -334,37 +410,15 @@ function Playfield({
     activeRef.current = active
   }, [active])
 
-  const rectsFor = useCallback(
-    (w: number, h: number) => {
-      const geo = wallGeometry(w, level.cols, h, level.rows)
-      return new Map(level.bricks.map((b) => [b.id, brickRect(b, geo)]))
-    },
-    [level],
-  )
-
   // Engine + loop
   useEffect(() => {
     const el = wrap.current!
     const c = canvas.current!
     const ctx = c.getContext('2d')!
-    const bricks: GBrick[] = level.bricks.map((b) => ({
-      id: b.id,
-      x: 0,
-      y: 0,
-      w: 0,
-      h: 0,
-      hits: b.hits,
-      maxHits: b.hits,
-      type: b.type,
-      alive: true,
-      data: b,
-      label:
-        level.kind === 'sample'
-          ? 'Exemple'
-          : `Signalé le ${b.source.date} · gravité ${b.source.severity}`,
-    }))
     const eng = new Engine({
-      bricks,
+      bricks: toGBricks(levels[0]),
+      wave: WAVES[0],
+      waves: levels.length,
       drawWorld: true,
       top: 56,
       reducedMotion: reducedMotion(),
@@ -385,7 +439,7 @@ function Playfield({
       c.style.width = `${w}px`
       c.style.height = `${h}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      eng.resize(w, h, rectsFor(w, h))
+      eng.resize(w, h, rectsFor(levels[eng.wave - 1] ?? levels[0], w, h))
     }
     fit()
     const ro = new ResizeObserver(fit)
@@ -429,7 +483,7 @@ function Playfield({
     }
     // the engine is created once per Playfield (remounted on "Rejouer"); tide/sfx are read live
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [level])
+  }, [levels])
 
   const toX = (e: PointerEvent) => e.clientX - wrap.current!.getBoundingClientRect().left
 

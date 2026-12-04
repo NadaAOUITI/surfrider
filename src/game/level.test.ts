@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PollutionType, Severity } from '../db/types'
-import { buildLevel, COLS, MAX_BRICKS, REGION_TARGET, shortDate, summarizeSpots, type Report } from './level'
+import { buildCampaign, buildLevel, COLS, MAX_BRICKS, REGION_TARGET, shortDate, summarizeSpots, type Report } from './level'
 
 let n = 0
 function rep(spot: string, type: PollutionType = 'dechets', severity: Severity = 1, p: Partial<Report> = {}): Report {
@@ -80,6 +80,32 @@ describe('buildLevel', () => {
     const dechetsRows = new Set(bricks.filter((b) => b.type === 'dechets').map((b) => b.row))
     expect(Math.max(...mousseRows)).toBeLessThan(Math.min(...dechetsRows))
     expect(rows).toBe(3)
+  })
+
+  it('campaign: 3 waves from the spot then the nearest unused spots, never repeating a report', () => {
+    const r = [
+      ...[...Array(15)].map(() => rep('A', 'film_huileux')),
+      ...[...Array(14)].map(() => rep('B')),
+      ...[...Array(13)].map(() => rep('C')),
+    ]
+    const waves = buildCampaign(r, 'A')
+    expect(waves.map((w) => w.spot_id)).toEqual(['A', 'B', 'C'])
+    expect(waves[0].bricks[0].hits).toBe(2)
+    expect(new Set(waves[2].bricks.map((b) => b.source.spot_id))).toEqual(new Set(['C']))
+  })
+
+  it('campaign: Marée noire makes oil one hit harder; no neighbour left → reports come back', () => {
+    const r = [...Array(15)].map(() => rep('A', 'film_huileux'))
+    const waves = buildCampaign(r, 'A')
+    expect(waves).toHaveLength(3)
+    expect(waves[1].note).toBe('Les déchets reviennent !')
+    expect(waves[1].bricks[0].hits).toBe(2)
+    expect(waves[2].bricks[0].hits).toBe(3)
+  })
+
+  it('campaign without data: 3 sample waves', () => {
+    const waves = buildCampaign([], null)
+    expect(waves.map((w) => w.kind)).toEqual(['sample', 'sample', 'sample'])
   })
 
   it('formats the source date in Paris time', () => {

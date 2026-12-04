@@ -28,7 +28,7 @@ export interface Brick {
   col: number
   row: number
   /** Where the brick comes from, shown when it breaks. */
-  source: { date: string; severity: Severity; spot_name: string }
+  source: { date: string; severity: Severity; spot_name: string; spot_id: string }
 }
 
 export type LevelKind = 'spot' | 'region' | 'sample'
@@ -43,6 +43,11 @@ export interface Level {
   /** Reports and distinct surfers at the spot itself (all of them, not only the bricks shown). */
   reports: number
   surfers: number
+  /** Spot position (null for the sample level). */
+  lat: number | null
+  lng: number | null
+  /** Shown on the wave banner. */
+  note?: string
 }
 
 export interface SpotSummary {
@@ -98,6 +103,7 @@ export function buildLevel(
   reports: Report[],
   spotId: string | null,
   spot?: { name: string; lat: number; lng: number } | null,
+  maxBricks = MAX_BRICKS,
 ): Level {
   const summary = summarizeSpots(reports)
   const id = spotId ?? summary[0]?.spot_id ?? null
@@ -106,7 +112,7 @@ export function buildLevel(
   const where = first ? { name: first.spot_name, lat: first.spot_lat, lng: first.spot_lng } : (spot ?? null)
   const surfers = new Set(own.map((r) => r.surfer)).size
 
-  let picked = own.slice(0, MAX_BRICKS)
+  let picked = own.slice(0, maxBricks)
   let kind: LevelKind = 'spot'
   if (picked.length < MIN_BRICKS && where) {
     // Top up with the nearest other spots, their most recent reports first.
@@ -127,9 +133,70 @@ export function buildLevel(
     kind,
     spot_id: id,
     spot_name: where?.name ?? picked[0].spot_name,
+    lat: where?.lat ?? picked[0].spot_lat,
+    lng: where?.lng ?? picked[0].spot_lng,
     ...layout(picked),
     reports: own.length,
     surfers,
+  }
+}
+
+// --- Campaign: 3 waves ---------------------------------------------------------------------
+
+export interface WaveConfig {
+  name: string
+  /** Ball speed multiplier of the wave. */
+  speed: number
+  /** The wall drifts down toward the board (px/s), never past mid-screen. */
+  drift: number
+}
+
+export const WAVES: WaveConfig[] = [
+  { name: 'Marée calme', speed: 1, drift: 0 },
+  { name: 'Courant fort', speed: 1.12, drift: 3 },
+  { name: 'Marée noire', speed: 1.25, drift: 5 },
+]
+
+/** Waves 2 and 3 stay short so a full run fits in a few minutes. */
+export const NEXT_WAVE_BRICKS = 36
+
+/**
+ * Wave 1 = the chosen spot. Waves 2 and 3 = the nearest OTHER spots with
+ * reports (still real data), not used yet. Without any left, the spot's own
+ * reports come back ("Les déchets reviennent"). Marée noire: oil needs 1 more hit.
+ */
+export function buildCampaign(
+  reports: Report[],
+  spotId: string | null,
+  spot?: { name: string; lat: number; lng: number } | null,
+): Level[] {
+  const first = buildLevel(reports, spotId, spot)
+  if (first.kind === 'sample') return [first, sampleLevel(1), sampleLevel(2)].map(withWave)
+
+  const used = new Set(first.bricks.map((b) => b.source.spot_id))
+  const waves: Level[] = [first]
+  for (let i = 1; i < WAVES.length; i++) {
+    const origin = { lat: first.lat ?? 0, lng: first.lng ?? 0 }
+    const next = summarizeSpots(reports)
+      .filter((s) => !used.has(s.spot_id))
+      .sort((a, b) => distanceM(origin, a) - distanceM(origin, b))[0]
+    let lvl: Level
+    if (next) {
+      // only unused spots, so a top-up never repeats a report already cleaned
+      const pool = reports.filter((r) => !used.has(r.spot_id))
+      lvl = buildLevel(pool, next.spot_id, null, NEXT_WAVE_BRICKS)
+      for (const b of lvl.bricks) used.add(b.source.spot_id)
+    } else {
+      lvl = { ...first, note: 'Les déchets reviennent !' }
+    }
+    waves.push(lvl)
+  }
+  return waves.map(withWave)
+
+  function withWave(l: Level, i: number): Level {
+    if (i !== 2) return l
+    // Marée noire: oil is thicker
+    return { ...l, bricks: l.bricks.map((b) => (b.type === 'film_huileux' ? { ...b, hits: b.hits + 1 } : b)) }
   }
 }
 
@@ -159,7 +226,7 @@ export function layout(reports: Report[]): { bricks: Brick[]; cols: number; rows
       hits: baseHits(r.type) + r.severity - 1,
       col,
       row,
-      source: { date: shortDate(r.start_at), severity: r.severity, spot_name: r.spot_name },
+      source: { date: shortDate(r.start_at), severity: r.severity, spot_name: r.spot_name, spot_id: r.spot_id },
     })
     col += 1
     prevType = r.type
@@ -168,13 +235,14 @@ export function layout(reports: Report[]): { bricks: Brick[]; cols: number; rows
 }
 
 /** Built-in level when there is no data at all. */
-export function sampleLevel(): Level {
+export function sampleLevel(variant = 0): Level {
+  const v = variant as 0 | 1 | 2
   const types: [PollutionType, Severity, number][] = [
-    ['dechets', 1, 8],
-    ['dechets', 2, 4],
-    ['film_huileux', 1, 4],
+    ['dechets', 1, 8 - 2 * v],
+    ['dechets', (v === 2 ? 3 : 2) as Severity, 4],
+    ['film_huileux', 1, 4 + 2 * v],
     ['mousse', 1, 6],
-    ['couleur_eau', 2, 3],
+    ['couleur_eau', 2, 3 + v],
     ['odeur', 1, 3],
     ['animaux_morts', 1, 2],
   ]
@@ -195,5 +263,14 @@ export function sampleLevel(): Level {
       day = (day % 28) + 1
     }
   }
-  return { kind: 'sample', spot_id: null, spot_name: 'Spot d’exemple', ...layout(reports), reports: 0, surfers: 0 }
+  return {
+    kind: 'sample',
+    spot_id: null,
+    spot_name: 'Spot d’exemple',
+    lat: null,
+    lng: null,
+    ...layout(reports),
+    reports: 0,
+    surfers: 0,
+  }
 }

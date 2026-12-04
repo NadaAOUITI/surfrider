@@ -147,7 +147,7 @@ export default function Tempete() {
   }, [sfx])
 
   const restore = () => window.location.assign('/')
-  const ended = hud?.status === 'won' || hud?.status === 'lost'
+  const ended = hud?.status === 'won' || hud?.status === 'lost' || hud?.status === 'cleared'
 
   return (
     <div className={t.root}>
