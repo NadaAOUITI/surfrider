@@ -11,9 +11,9 @@ import { fmtHours, fmtInt, fmtPct } from './format'
 import d from './dashboard.module.css'
 
 const POLLUTION_BINS = [
-  { max: 10, color: '#1b6e45', label: 'moins de 10 %' },
+  { max: 10, color: '#0b6b5a', label: 'moins de 10 %' },
   { max: 25, color: '#a35200', label: '10 à 25 %' },
-  { max: Infinity, color: '#a3001b', label: '25 % ou plus' },
+  { max: Infinity, color: '#b81d33', label: '25 % ou plus' },
 ] as const
 
 const binFor = (pct: number | null) => POLLUTION_BINS.find((b) => (pct ?? 0) < b.max) ?? POLLUTION_BINS[2]

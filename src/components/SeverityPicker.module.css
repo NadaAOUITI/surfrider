@@ -11,8 +11,8 @@
 .group {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: 3px solid var(--ocean-800);
-  border-radius: var(--radius);
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-full);
   overflow: hidden;
 }
 
@@ -20,16 +20,17 @@
   min-height: var(--tap);
   border: 0;
   background: var(--white);
-  color: var(--ocean-900);
+  color: var(--ink);
   font-weight: 700;
   font-size: 0.95rem;
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
 .option + .option {
-  border-left: 3px solid var(--ocean-800);
+  border-left: var(--outline) solid var(--ink);
 }
 
 .selected {
-  background: var(--ocean-800);
+  background: var(--ink);
   color: var(--white);
 }

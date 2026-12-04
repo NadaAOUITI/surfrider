@@ -1,14 +1,44 @@
 .card {
-  padding: 16px;
-  border: 2px solid var(--ocean-200);
+  --card-outline: var(--line);
+  padding: 18px;
+  border: 2px solid var(--card-outline);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  color: var(--ink);
 }
 
+/* Solid fills (text colour chosen for ≥ 4.5:1 on each) */
 .sand {
+  --card-outline: var(--sand-dark);
   background: var(--sand);
-  border-color: var(--sun);
+}
+.lagoon {
+  --card-outline: #0e9c82;
+  background: var(--lagoon);
+}
+.coral {
+  --card-outline: var(--coral-dark);
+  background: var(--coral);
+}
+.sun {
+  --card-outline: var(--sun-dark);
+  background: var(--sun);
+}
+.ink {
+  --card-outline: var(--ink-soft);
+  background: var(--ink);
+  color: var(--white);
+}
+.ink .title {
+  color: var(--white);
+}
+
+/* Featured: thick outline in the darker shade of the fill */
+.featured {
+  border-width: var(--outline);
+}
+.featured:not(.sand):not(.lagoon):not(.coral):not(.sun):not(.ink) {
+  --card-outline: var(--ink);
 }
 
 .header {
@@ -21,6 +51,5 @@
 }
 
 .title {
-  font-size: 1.1rem;
-  font-weight: 800;
+  font-size: var(--fs-h3);
 }

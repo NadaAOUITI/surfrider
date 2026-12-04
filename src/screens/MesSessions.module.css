@@ -1,0 +1,316 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title {
+  margin: 8px 0 0;
+  font-size: var(--fs-h2);
+}
+
+/* --- Empty state ----------------------------------------------------------------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  text-align: center;
+}
+
+.empty h2 {
+  font-size: var(--fs-h2);
+}
+
+.empty p {
+  margin: 0 0 8px;
+  max-width: 36ch;
+}
+
+.emptyIcon {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+/* --- Ce mois-ci ------------------------------------------------------------------ */
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.tile dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tileWide {
+  grid-column: 1 / -1;
+}
+
+.tile dd.tileText {
+  font-size: 1.4rem;
+}
+
+/* --- Série ----------------------------------------------------------------------- */
+
+.streak {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+.streak b {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--sun);
+}
+
+.dots {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dot,
+.dotOn {
+  height: 22px;
+  border-radius: var(--radius-full);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+}
+
+.dotOn {
+  border-color: var(--lagoon);
+  background: var(--lagoon);
+}
+
+.dotsLegend {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0;
+  color: #cfe9e4; /* 11.9 : 1 on ink */
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* --- Meilleure session ----------------------------------------------------------- */
+
+.bestButton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bestSpot {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.bestMeta {
+  font-weight: 600;
+}
+
+.bestRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* --- Historique ------------------------------------------------------------------ */
+
+.month {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.monthTitle {
+  margin: 6px 0 0;
+  font-size: 1.1rem;
+  text-transform: capitalize;
+}
+
+.monthTitle span {
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  border-color: var(--ocean-light);
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowSpot {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.rowMeta {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.rowSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.noRating {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.pollution {
+  display: flex;
+  gap: 2px;
+  font-size: 1.1rem;
+}
+
+/* --- Detail sheet ---------------------------------------------------------------- */
+
+.sheetHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheetDate {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sheetSection {
+  margin: 8px 0 0;
+  font-size: 1.1rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.fact dt {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.plainList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain {
+  margin: 0;
+}
+
+.none {
+  margin: 0;
+  color: var(--text-muted);
+}

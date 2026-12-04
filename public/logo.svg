@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- SurfTrack logo: original artwork, released under MIT with the project -->
-  <rect width="512" height="512" rx="96" fill="#003a63"/>
-  <circle cx="356" cy="150" r="58" fill="#ffd23f"/>
-  <path d="M0 330 C 90 250, 170 250, 240 300 C 300 345, 360 345, 420 300 C 455 275, 490 270, 512 280 L512 512 L0 512 Z" fill="#0096c7"/>
-  <path d="M0 400 C 80 350, 160 350, 240 390 C 310 425, 380 425, 512 370 L512 512 L0 512 Z" fill="#48cae4"/>
-  <path d="M110 300 C 150 220, 240 190, 300 230 C 250 225, 210 250, 190 300" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
-</svg>

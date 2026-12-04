@@ -32,7 +32,7 @@ export default function Dashboard() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
 
   useEffect(() => {
-    document.title = 'Espace Surfrider – SurfTrack'
+    document.title = 'Espace Surfrider – écume'
   }, [])
 
   const all = state.status === 'ready' ? state.sessions : null
@@ -54,7 +54,7 @@ export default function Dashboard() {
         title="Espace Surfrider"
         subtitle="Les sessions des surfeurs au service de la qualité de l’eau"
         right={
-          <a href="/" className={d.backLink}>
+          <a href="/app" className={d.backLink}>
             ← Retour à l’application
           </a>
         }
@@ -109,7 +109,7 @@ export default function Dashboard() {
 
         <footer className={d.footer}>
           <p>
-            <b>Sources :</b> déclarations des surfeurs via l’application SurfTrack (anonymisées) · conditions de surf et
+            <b>Sources :</b> déclarations des surfeurs via l’application Écume (anonymisées) · conditions de surf et
             pluie : <a href="https://open-meteo.com">Open-Meteo</a> (CC BY 4.0) · fond de carte :{' '}
             <a href="https://www.openstreetmap.org/copyright">© contributeurs OpenStreetMap</a> (ODbL).
           </p>

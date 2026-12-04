@@ -4,20 +4,23 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-height: var(--tap);
-  padding: 8px 20px;
-  border: 3px solid var(--ocean-800);
-  border-radius: var(--radius-lg);
+  min-height: var(--tap-btn);
+  padding: 10px 26px;
+  border: var(--outline) solid transparent;
+  border-radius: var(--radius-full);
   font-weight: 800;
+  letter-spacing: -0.01em;
   text-align: center;
-  overflow: hidden;
   box-shadow: var(--shadow);
-  transition: transform 80ms ease, box-shadow 80ms ease;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
   user-select: none;
 }
 
 .button:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(2px) scale(0.99);
   box-shadow: none;
 }
 
@@ -33,7 +36,7 @@
 
 /* Sizes */
 .md {
-  min-height: var(--tap);
+  min-height: var(--tap-btn);
   font-size: 1rem;
 }
 
@@ -44,43 +47,35 @@
 
 .xl {
   min-height: var(--tap-xl);
-  font-size: 1.5rem;
-  padding: 12px 24px 20px; /* room for the wave */
+  padding: 14px 28px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: var(--display-tracking);
 }
 
-/* Variants */
+/* Variants — coral carries ink text (white on coral fails contrast). */
 .primary {
-  background: var(--ocean-800);
-  color: var(--white);
+  border-color: var(--coral-dark);
+  background: var(--coral);
+  color: var(--ink);
 }
-
-/* Wave touch at the bottom of primary buttons (decorative). */
-.primary::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 14px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 14'%3E%3Cpath d='M0 7c10 0 10-6 20-6s10 6 20 6 10-6 20-6 10 6 20 6v7H0z' fill='%230096c7'/%3E%3C/svg%3E")
-    repeat-x bottom / 80px 14px;
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-/* Too small for the wave to read well: plain button. */
-.md.primary::after {
-  content: none;
+.primary:hover:not(:disabled) {
+  background: #ff7d60;
 }
 
 .secondary {
+  border-color: var(--ink);
   background: var(--white);
-  color: var(--ocean-800);
+  color: var(--ink);
+  box-shadow: none;
+}
+.secondary:hover:not(:disabled) {
+  background: var(--lagoon-tint);
 }
 
 .danger {
-  background: var(--danger);
   border-color: var(--danger);
+  background: var(--danger);
   color: var(--white);
 }
 
@@ -90,17 +85,17 @@
 }
 
 .text {
-  position: relative; /* above the wave */
-  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
 .sublabel {
+  font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 600;
-  opacity: 0.95;
+  letter-spacing: 0;
+  opacity: 0.9;
 }
 
 /* Inline text action */
@@ -110,7 +105,7 @@
   padding: 0 8px;
   border: 0;
   background: none;
-  color: var(--ocean-700);
+  color: var(--ocean-light);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 3px;

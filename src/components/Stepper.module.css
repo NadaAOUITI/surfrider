@@ -7,7 +7,7 @@
 }
 
 .row + .row {
-  border-top: 2px solid var(--ocean-100);
+  border-top: 2px solid var(--line);
 }
 
 .label {
@@ -29,15 +29,18 @@
   justify-content: center;
   width: 56px;
   height: 56px;
-  border: 3px solid var(--ocean-800);
+  border: var(--outline) solid var(--ink);
   border-radius: 50%;
   background: var(--white);
-  color: var(--ocean-800);
+  color: var(--ink);
+  transition: transform var(--dur-fast) var(--ease);
 }
 
+/* "+" is the main action of a counter */
 .btn:last-child {
-  background: var(--ocean-800);
-  color: var(--white);
+  border-color: var(--coral-dark);
+  background: var(--coral);
+  color: var(--ink);
 }
 
 .btn:active:not(:disabled) {
@@ -55,8 +58,9 @@
   border: 0;
   background: none;
   text-align: center;
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--ocean-950);
+  color: var(--ink);
 }

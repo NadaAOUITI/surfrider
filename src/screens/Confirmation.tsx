@@ -1,15 +1,35 @@
-// Screen 4 – confirmation.
+// Screen 4 – confirmation: saved ✓ → new badge(s) → impact line → RewardSlot → buttons.
 
 import { BigButton, IconCheck, SyncBadge, WaveHeader } from '../components'
+import { BadgeCelebration } from '../components/personal/BadgeGrid'
 import { RewardSlot } from '../components/RewardSlot'
-import { useSpot } from '../db/hooks'
-import type { Session } from '../db/types'
+import { useSpot, useUserSessions } from '../db/hooks'
+import type { Session, User } from '../db/types'
+import type { Badge } from '../lib/badges'
+import { useSpotRank } from '../lib/community'
+import { ordinalFr, sessionsInMonthOf } from '../lib/personalStats'
 import { formatDuration } from '../lib/time'
 import s from './screen.module.css'
 import styles from './Confirmation.module.css'
 
-export default function Confirmation({ session, onHome }: { session: Session; onHome: () => void }) {
+export default function Confirmation({
+  user,
+  session,
+  newBadges,
+  onHome,
+  onSessions,
+}: {
+  user: User
+  session: Session
+  newBadges: Badge[]
+  onHome: () => void
+  onSessions: () => void
+}) {
   const spot = useSpot(session.spot_id)
+  const sessions = useUserSessions(user.id)
+  const rank = useSpotRank(user.id, session.spot_id, session.start_at)
+  const nth = sessions ? sessionsInMonthOf(sessions, session.start_at) : 0
+
   return (
     <>
       <WaveHeader title="Merci !" />
@@ -25,9 +45,24 @@ export default function Confirmation({ session, onHome }: { session: Session; on
           <SyncBadge />
         </section>
 
+        <BadgeCelebration badges={newBadges} />
+
+        {rank != null ? (
+          <p className={styles.impact}>
+            Tu es le <b>{ordinalFr(rank)}</b> surfeur à documenter ce spot ce mois-ci.
+          </p>
+        ) : rank === null && nth > 0 ? (
+          <p className={styles.impact}>
+            Ta <b>{ordinalFr(nth, true)}</b> session ce mois-ci.
+          </p>
+        ) : null}
+
         <RewardSlot session={session} />
 
-        <BigButton size="lg" onClick={onHome} autoFocus>
+        <BigButton size="lg" onClick={onSessions} autoFocus>
+          Voir mes sessions
+        </BigButton>
+        <BigButton variant="secondary" onClick={onHome}>
           Retour à l’accueil
         </BigButton>
       </main>

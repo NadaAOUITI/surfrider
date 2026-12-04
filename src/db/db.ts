@@ -17,6 +17,15 @@ export interface MetaEntry {
   value: unknown
 }
 
+/** A badge whose unlocking was already celebrated (table `badges`, device only). */
+export interface SeenBadge {
+  /** `${user_id}:${badge_id}` */
+  key: string
+  user_id: string
+  badge_id: string
+  seen_at: string
+}
+
 /**
  * Fill the Feature 2 fields of a spot that lacks them (user spot created by an
  * older app version, or pulled from Supabase before the migration).
@@ -39,6 +48,7 @@ export class SurfTrackDB extends Dexie {
   meta!: EntityTable<MetaEntry, 'key'>
   forecasts!: EntityTable<ForecastRecord, 'spot_id'>
   favorites!: EntityTable<Favorite, 'spot_id'>
+  badges!: EntityTable<SeenBadge, 'key'>
 
   constructor() {
     super('surftrack')
@@ -71,6 +81,11 @@ export class SurfTrackDB extends Dexie {
           .filter((s) => s.conditions === undefined)
           .modify({ conditions: null })
       })
+
+    // Prompt ①: badges already celebrated (device only; badges themselves are computed from the sessions).
+    this.version(3).stores({
+      badges: 'key, user_id',
+    })
 
     // Refresh the bundled seed spots on every open (cheap, keeps them current after an app update).
     this.on('ready', (vipDb) => (vipDb as SurfTrackDB).spots.bulkPut(SEED_SPOTS))

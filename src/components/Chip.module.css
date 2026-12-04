@@ -10,23 +10,30 @@
   gap: 6px;
   min-height: var(--tap);
   padding: 8px 18px;
-  border: 3px solid var(--ocean-800);
-  border-radius: 999px;
+  border: var(--outline) solid var(--ink);
+  border-radius: var(--radius-full);
   background: var(--white);
-  color: var(--ocean-900);
+  color: var(--ink);
   font-weight: 700;
   font-size: 1rem;
-  transition: background 80ms ease;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
   user-select: none;
+}
+
+.chip:hover:not(:disabled):not(.selected) {
+  background: var(--lagoon-tint);
 }
 
 .chip:active:not(:disabled) {
   transform: scale(0.97);
 }
 
+/* Selected: lagoon fill + check icon (never colour alone) */
 .selected {
-  background: var(--ocean-800);
-  color: var(--white);
+  background: var(--lagoon);
+  color: var(--ink);
 }
 
 .chip:disabled {

@@ -88,9 +88,47 @@ export const IconSearch = (p: IconProps) => (
   </Svg>
 )
 
-export const IconPin =(p: IconProps) => (
+export const IconPin = (p: IconProps) => (
   <Svg {...p} strokeWidth={2.5}>
     <path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" />
     <circle cx="12" cy="10" r="2.5" />
+  </Svg>
+)
+
+export const IconHome = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2.5}>
+    <path d="M3 11l9-7 9 7" />
+    <path d="M5.5 9.5V20h13V9.5" />
+    <path d="M10 20v-5h4v5" />
+  </Svg>
+)
+
+/** Logbook: list of sessions. */
+export const IconLog = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2.5}>
+    <rect x="4" y="3" width="16" height="18" rx="3" />
+    <path d="M8 8h8M8 12h8M8 16h5" />
+  </Svg>
+)
+
+export const IconMenu = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2.5}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Svg>
+)
+
+export const IconChart = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2.5}>
+    <path d="M4 20V4M4 20h16" />
+    <path d="M8 16v-4M12 16V8M16 16v-6" />
+  </Svg>
+)
+
+export const IconRepeat = (p: IconProps) => (
+  <Svg {...p} strokeWidth={2.5}>
+    <path d="M4 12a7 7 0 0 1 12-5l3 3" />
+    <path d="M19 4v6h-6" />
+    <path d="M20 12a7 7 0 0 1-12 5l-3-3" />
+    <path d="M5 20v-6h6" />
   </Svg>
 )

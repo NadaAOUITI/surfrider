@@ -21,8 +21,11 @@ import { addMinutes, nowToMinute } from '../lib/time'
 export interface Draft {
   mode: SessionMode
   spotId: string | null
-  /** How the spot was chosen; GPS may only replace 'last' or empty. */
-  spotSource: 'gps' | 'last' | 'manual' | 'timer' | null
+  /**
+   * How the spot was chosen; GPS may only replace 'last', 'usual' or empty.
+   * 'usual' = most-used spot (GPS unavailable or nearest spot > 2 km).
+   */
+  spotSource: 'gps' | 'last' | 'usual' | 'manual' | 'timer' | null
   start_at: string
   end_at: string
   gps: Pick<GpsFix, 'lat' | 'lng' | 'accuracy'> | null
@@ -31,6 +34,20 @@ export interface Draft {
   pollution: PollutionObservation[]
   /** Flags the user already confirmed (e.g. "Non, c'est bon" on a 5h+ timer). */
   ackedFlags: Flag[]
+  /**
+   * Products were already set (copied from the last session, or touched by the
+   * user): the details screen must not pre-fill them again.
+   */
+  productsSet?: boolean
+}
+
+/** "Même chose que la dernière fois": last spot and products, end = now, start = now − usual duration. */
+export function newRepeatDraft(user: User, last: Session): Draft {
+  return {
+    ...newManualDraft(user, last.spot_id, true),
+    products: [...last.products],
+    productsSet: true,
+  }
 }
 
 /** "J'ai surfé": end = now, start = now − usual duration, spot = last one until GPS answers. */

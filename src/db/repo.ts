@@ -1,6 +1,7 @@
 // Local data access. Every write lands in IndexedDB first with sync_status
 // 'pending'; the sync engine (src/db/sync.ts) pushes it to Supabase later.
 
+import { computeBadges, newBadges, type Badge } from '../lib/badges'
 import { uuid } from '../lib/id'
 import { durationMin } from '../lib/time'
 import { db, withForecastFields } from './db'
@@ -153,6 +154,27 @@ export function getUserSessions(userId: string): Promise<Session[]> {
 export async function getLastSession(userId: string): Promise<Session | undefined> {
   const sessions = await db.sessions.where('user_id').equals(userId).sortBy('created_at')
   return sessions.at(-1)
+}
+
+// ---------------------------------------------------------------------------
+// Badges: computed from the sessions; only "already celebrated" is stored.
+// ---------------------------------------------------------------------------
+
+/**
+ * Badges unlocked since the last call, marked as seen in the same transaction
+ * so each one is celebrated exactly once.
+ */
+export async function claimNewBadges(userId: string): Promise<Badge[]> {
+  return db.transaction('rw', db.sessions, db.badges, async () => {
+    const sessions = await getUserSessions(userId)
+    const seen = (await db.badges.where('user_id').equals(userId).toArray()).map((b) => b.badge_id)
+    const fresh = newBadges(computeBadges(sessions), seen)
+    const now = nowIso()
+    await db.badges.bulkPut(
+      fresh.map((b) => ({ key: `${userId}:${b.id}`, user_id: userId, badge_id: b.id, seen_at: now })),
+    )
+    return fresh
+  })
 }
 
 // ---------------------------------------------------------------------------

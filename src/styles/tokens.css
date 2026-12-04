@@ -1,0 +1,102 @@
+/*
+ * Écume — design tokens. The single place for colours, type, shape and motion.
+ *
+ * Light theme only on purpose: dark text on a light background stays the most
+ * readable in direct sunlight.
+ *
+ * Contrast (WCAG 2.1, checked with the relative-luminance formula):
+ *   ink      #0B2545 on foam #F4FBFA ............ 14.7 : 1  AAA
+ *   ink      on coral #FF6B4A ................... 5.5 : 1   AA  → coral buttons use ink text
+ *   ink      on lagoon #13C4A3 .................. 6.9 : 1   AA  → lagoon fills use ink text
+ *   ink      on sun #FFC857 ..................... 10.0 : 1  AAA
+ *   ink      on sand #F2E3C6 .................... 12.1 : 1  AAA
+ *   white    on ocean #134074 ................... 10.4 : 1  AAA
+ *   white    on ink ............................. 15.4 : 1  AAA
+ *   muted    #3A506B on foam / white / sand ..... 7.9 / 8.3 / 6.5 : 1
+ *   link     #1F5C99 on white / foam ............ 6.9 / 6.6 : 1
+ *   lagoon-text #0B6B5A on foam / lagoon-tint ... 6.1 / 5.5 : 1
+ *   danger   #B81D33 on danger-bg #FDE3E6 ....... 5.3 : 1   AA
+ *   white    on danger #B81D33 / #D7263D ........ 6.4 / 5.0 : 1
+ * Adjusted from the brief: white text never sits on coral (2.8 : 1) or lagoon;
+ * red text on light backgrounds uses the darker #B81D33, the brand red #D7263D
+ * stays for fills.
+ */
+:root {
+  /* --- Brand palette ---------------------------------------------------- */
+  --ink: #0b2545;
+  --ocean: #134074;
+  --lagoon: #13c4a3;
+  --foam: #f4fbfa;
+  --sand: #f2e3c6;
+  --coral: #ff6b4a;
+  --sun: #ffc857;
+  --white: #ffffff;
+
+  /* Shades derived from the palette */
+  --ink-soft: #1c3a63; /* outline of featured dark cards */
+  --ocean-light: #1f5c99; /* links, icons on white */
+  --lagoon-text: #0b6b5a; /* lagoon as text on light backgrounds */
+  --lagoon-tint: #d4f4ec;
+  --coral-dark: #c94a2c; /* 3px outline of coral blocks */
+  --coral-tint: #ffe3dc;
+  --sun-dark: #b9831a; /* outline of sun blocks */
+  --sun-tint: #fff1cc;
+  --sand-dark: #d8c193;
+  --line: #c7e3dd; /* hairlines and quiet borders */
+
+  /* --- Semantic -------------------------------------------------------------- */
+  --text: var(--ink);
+  --text-muted: #3a506b;
+  --surface: var(--white);
+  --border: var(--ink);
+  --success: var(--lagoon);
+  --warning: var(--sun);
+  --danger-brand: #d7263d; /* fills / decorations */
+  --danger: #b81d33; /* text and fills carrying white text */
+  --danger-bg: #fde3e6;
+  --ok-bg: var(--lagoon-tint);
+  --ok-text: var(--lagoon-text);
+  --warn-bg: var(--sun-tint);
+  --warn-text: #5c3b00;
+  --action: var(--coral);
+  --action-text: var(--ink);
+
+  /* --- Legacy aliases (Features 1–3 use these names; mapped onto Écume) --- */
+  --ocean-950: var(--ink);
+  --ocean-900: var(--ink);
+  --ocean-800: var(--ocean);
+  --ocean-700: var(--ocean-light);
+  --ocean-600: #2a6fb0;
+  --ocean-400: var(--lagoon); /* decorative only */
+  --ocean-200: var(--line); /* decorative only */
+  --ocean-100: #e1f2ee;
+  --focus: var(--sun);
+
+  /* --- Typography ---------------------------------------------------------------- */
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+  --display-tracking: -0.03em;
+  --fs-hero: clamp(2.4rem, 7vw, 3.6rem);
+  --fs-h1: clamp(1.9rem, 5vw, 2.4rem);
+  --fs-h2: 1.45rem;
+  --fs-h3: 1.15rem;
+
+  /* --- Shape & sizing --------------------------------------------------------------- */
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-full: 999px;
+  --outline: 3px;
+  --tap: 48px; /* minimum touch target */
+  --tap-btn: 52px; /* buttons */
+  --tap-lg: 64px;
+  --tap-xl: 88px;
+  --gutter: 16px;
+  --shadow: 0 3px 0 rgba(11, 37, 69, 0.18);
+  --shadow-lift: 0 10px 30px -12px rgba(11, 37, 69, 0.35);
+
+  /* --- Motion (small and quick; disabled by prefers-reduced-motion) ---------------------- */
+  --dur-fast: 150ms;
+  --dur: 200ms;
+  --dur-slow: 250ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

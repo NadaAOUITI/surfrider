@@ -1,7 +1,7 @@
 // Screen 1 – Home.
 
 import { useEffect, useMemo, useState } from 'react'
-import { BigButton, Card, IconPin, IconTimer, IconWave, LinkButton, SyncBadge, WaveHeader } from '../components'
+import { BigButton, Card, IconPin, IconRepeat, IconTimer, IconWave, LinkButton, Logo, SyncBadge, WaveHeader } from '../components'
 import { ConditionsCard } from '../components/conditions/ConditionsCard'
 import { useFavoriteIds, useLastSession, useSpot, useSpots } from '../db/hooks'
 import type { Session, Spot, User } from '../db/types'
@@ -13,12 +13,14 @@ import s from './screen.module.css'
 export default function Home({
   user,
   onLogNow,
+  onRepeat,
   onStartTimer,
   onOpenSpot,
   onOpenSpots,
 }: {
   user: User
   onLogNow: (lastSpotId: string | null) => void
+  onRepeat: (last: Session) => void
   onStartTimer: (lastSpotId: string | null) => void
   onOpenSpot: (spotId: string) => void
   onOpenSpots: () => void
@@ -30,11 +32,16 @@ export default function Home({
 
   return (
     <>
-      <WaveHeader title={`Salut ${user.nickname}`} right={<SyncBadge />} />
+      <WaveHeader eyebrow={<Logo size="sm" tone="dark" />} title={`Salut ${user.nickname}`} right={<SyncBadge />} />
       <main className={s.page}>
         <BigButton size="xl" icon={<IconWave size={32} />} sublabel="Noter ma session" onClick={() => onLogNow(lastSpotId)}>
           J’ai surfé
         </BigButton>
+        {last && (
+          <BigButton variant="secondary" icon={<IconRepeat size={26} />} onClick={() => onRepeat(last)}>
+            Même chose que la dernière fois
+          </BigButton>
+        )}
         <BigButton
           variant="secondary"
           icon={<IconTimer size={28} />}

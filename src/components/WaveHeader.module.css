@@ -1,34 +1,41 @@
 .header {
   position: relative;
-  background: var(--ocean-800);
+  overflow: hidden;
+  /* foam under the very bottom of the wave: no sub-pixel ink seam */
+  background: linear-gradient(var(--ink) calc(100% - 4px), var(--foam) calc(100% - 4px));
   color: var(--white);
   padding-top: env(safe-area-inset-top);
 }
 
 .inner {
+  position: relative; /* above the contour pattern */
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 20px var(--gutter) 8px;
+  padding: 20px var(--gutter) 10px;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .title {
   color: var(--white);
-  font-size: 1.6rem;
-  font-weight: 900;
+  font-size: var(--fs-h1);
 }
 
 .subtitle {
-  margin: 4px 0 0;
-  color: var(--ocean-100);
+  margin: 0;
+  color: #cfe9e4; /* 11.9 : 1 on ink */
   font-weight: 600;
 }
 
-.wave {
-  display: block;
-  width: 100%;
-  height: 40px;
-  margin-bottom: -1px; /* no hairline gap on some screens */
+/* the wave sits on the ink block, its crest in lagoon */
+.header > svg:last-child {
+  position: relative;
 }

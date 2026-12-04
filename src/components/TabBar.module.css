@@ -1,0 +1,124 @@
+.spacer {
+  height: calc(96px + env(safe-area-inset-bottom));
+}
+
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--white);
+  border-top: 2px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(11, 37, 69, 0.08);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 4px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: 8px 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.tab[aria-current='page'] {
+  color: var(--ink);
+}
+
+/* active marker: small lagoon bar above the icon */
+.tab[aria-current='page']::before {
+  content: '';
+  width: 28px;
+  height: 4px;
+  margin-bottom: 2px;
+  border-radius: var(--radius-full);
+  background: var(--lagoon);
+}
+
+.plus {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  margin: -22px 0 8px;
+  border: 3px solid var(--coral-dark);
+  border-radius: 50%;
+  background: var(--coral);
+  color: var(--ink);
+  box-shadow: 0 6px 16px rgba(201, 74, 44, 0.35), 0 0 0 5px var(--white);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.plus:active {
+  transform: scale(0.94);
+}
+
+.menu {
+  position: absolute;
+  right: max(8px, calc((100vw - 560px) / 2 + 8px));
+  bottom: calc(100% + 8px);
+  width: min(320px, calc(100vw - 16px));
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  box-shadow: 0 12px 32px rgba(11, 37, 69, 0.18);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.menuItem:hover {
+  background: var(--foam);
+}
+
+.menuItem span {
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.menuNote {
+  margin: 4px 12px 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}

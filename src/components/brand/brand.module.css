@@ -1,0 +1,42 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.onDark {
+  color: var(--white);
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  padding-bottom: 0.08em; /* optical: lowercase sits on the mark's baseline */
+}
+
+.sm {
+  font-size: 1.2rem;
+}
+.md {
+  font-size: 1.7rem;
+}
+.lg {
+  font-size: 3rem;
+}
+
+.contour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.divider {
+  display: block;
+  width: 100%;
+  margin: -1px 0; /* no hairline gaps */
+}

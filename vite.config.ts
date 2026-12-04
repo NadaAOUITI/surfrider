@@ -8,18 +8,18 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'logo.svg', 'apple-touch-icon-180x180.png'],
+      includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
-        name: 'SurfTrack – Surfrider',
-        short_name: 'SurfTrack',
-        description: 'Note tes sessions de surf en 15 secondes et aide Surfrider à surveiller la qualité de l’eau.',
+        name: 'Écume – le Strava du surf',
+        short_name: 'Écume',
+        description: 'Le Strava du surf, où chaque session devient une preuve pour une eau propre. Avec Surfrider Foundation.',
         lang: 'fr',
-        start_url: '/',
+        start_url: '/app', // the installed app skips the landing page
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f4fbff',
-        theme_color: '#003a63',
+        background_color: '#F4FBFA',
+        theme_color: '#0B2545',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -29,7 +29,8 @@ export default defineConfig({
       },
       workbox: {
         // App shell is fully precached so the app opens in airplane mode.
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // woff2: the self-hosted fonts, so the app keeps its look offline.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'],
         // The "Espace Surfrider" dashboard (map + charts) needs the network anyway:
         // don't make every surfer's phone download it.
         globIgnores: ['**/Dashboard-*.{js,css}'],

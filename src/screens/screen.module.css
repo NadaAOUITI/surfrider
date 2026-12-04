@@ -88,6 +88,16 @@
   font-size: 0.9rem;
 }
 
+/* Progress toward a badge, e.g. on the details screen */
+.badgeHint {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--sun-tint);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
 .errorText {
   margin: 0;
   color: var(--danger);

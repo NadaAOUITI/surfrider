@@ -1,0 +1,222 @@
+/* "Mes sessions", impact and badges. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: var(--fs-h2);
+}
+
+.count {
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* --- Impact ------------------------------------------------------------------ */
+
+.impact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.impact li {
+  position: relative;
+  padding-left: 22px;
+}
+
+.impact li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.5em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lagoon-text);
+}
+
+.impact b {
+  font-size: 1.15em;
+}
+
+/* --- Badges ------------------------------------------------------------------ */
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border: 3px solid var(--sun-dark);
+  border-radius: var(--radius-lg);
+  background: var(--sun-tint);
+  text-align: center;
+}
+
+.badgeIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--white);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.badgeName {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.badgeRule {
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.locked {
+  border-color: var(--line);
+  border-style: dashed;
+  background: var(--white);
+}
+
+.locked .badgeIcon {
+  background: var(--foam);
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.locked .badgeName {
+  color: var(--text-muted);
+}
+
+.progress {
+  width: 80%;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: var(--radius-full);
+  background: var(--foam);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lagoon-text);
+}
+
+/* --- Celebration on the confirmation screen --------------------------------- */
+
+.celebration {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.newBadge {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 3px solid var(--sun-dark);
+  border-radius: var(--radius-lg);
+  background: var(--sun);
+  color: var(--ink);
+  animation: pop var(--dur-slow) var(--ease) both;
+}
+
+.newBadge p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.newBadge b {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.newBadge span {
+  font-weight: 600;
+}
+
+.newBadgeIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--white);
+  font-size: 2.2rem;
+  animation: wiggle 600ms var(--ease) 300ms both;
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-12deg) scale(1.1);
+  }
+  60% {
+    transform: rotate(10deg) scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .newBadge,
+  .newBadgeIcon {
+    animation: none;
+  }
+}

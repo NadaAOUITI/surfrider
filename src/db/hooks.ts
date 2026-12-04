@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ConditionsError, isFresh, refreshForecast } from '../lib/conditions'
 import { db } from './db'
-import { getLastSession, getProfile, getRunningTimer } from './repo'
+import { getLastSession, getProfile, getRunningTimer, getUserSessions } from './repo'
 import { getSyncState, subscribeSync } from './sync'
 import type { ForecastRecord, Spot } from './types'
 
@@ -23,6 +23,11 @@ export function useRunningTimer() {
 
 export function useLastSession(userId: string | undefined) {
   return useLiveQuery(async () => (userId ? ((await getLastSession(userId)) ?? null) : null), [userId])
+}
+
+/** All the user's sessions (any order); `undefined` while loading. */
+export function useUserSessions(userId: string | undefined) {
+  return useLiveQuery(async () => (userId ? getUserSessions(userId) : []), [userId])
 }
 
 export function useSpot(spotId: string | null | undefined) {

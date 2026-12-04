@@ -23,6 +23,16 @@
   font-size: 1.7rem;
 }
 
+.impact {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--lagoon-tint);
+  color: var(--ink);
+  font-size: 1.15rem;
+  text-align: center;
+}
+
 .summary {
   margin: 0;
   font-size: 1.3rem;

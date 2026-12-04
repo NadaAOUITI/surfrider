@@ -25,10 +25,10 @@ declare module 'chart.js' {
   }
 }
 
-const INK = '#001a2c'
-const BAR = '#00507f'
-const SHADE = 'rgba(255, 210, 63, 0.35)'
-const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+const INK = '#0b2545'
+const BAR = '#134074'
+const SHADE = 'rgba(255, 200, 87, 0.4)'
+const FONT = "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 const seasonShade: Plugin<'bar'> = {
   id: 'seasonShade',

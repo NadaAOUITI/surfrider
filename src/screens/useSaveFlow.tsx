@@ -19,7 +19,7 @@ export function useSaveFlow(opts: {
   user: User
   draft: Draft
   setDraft: (update: (d: Draft) => Draft) => void
-  onSaved: (session: Session) => void
+  onSaved: (session: Session) => void | Promise<void>
   /** Called when an issue must be fixed in the details screen. */
   onEditDetails?: () => void
 }) {
@@ -30,7 +30,8 @@ export function useSaveFlow(opts: {
   async function commit(flags: Flag[]) {
     setSaving(true)
     try {
-      onSaved(await commitDraft(user, draft, flags))
+      // awaited: the button stays disabled until we have left the form
+      await onSaved(await commitDraft(user, draft, flags))
     } finally {
       setSaving(false)
     }

@@ -1,49 +1,11 @@
-/*
- * Global design tokens.
- * Light theme only on purpose: dark text on a light background stays the most
- * readable in direct sunlight. All text/background pairs below reach WCAG AAA (≥ 7:1)
- * except the decorative wave colours, which never carry text.
- */
+/* Global base styles. Colours, type and motion come from styles/tokens.css. */
+@import './styles/fonts.css';
+@import './styles/tokens.css';
+
 :root {
-  /* Ocean palette */
-  --ocean-950: #001a2c;
-  --ocean-900: #002a48;
-  --ocean-800: #003a63;
-  --ocean-700: #00507f;
-  --ocean-600: #0077b6;
-  --ocean-400: #0096c7; /* decorative only */
-  --ocean-200: #90e0ef; /* decorative only */
-  --ocean-100: #d6f3fb;
-  --foam: #f4fbff;
-  --white: #ffffff;
-  --sun: #ffd23f;
-  --sand: #fff4d6;
-
-  /* Semantic */
-  --text: var(--ocean-950);
-  --text-muted: #2d4a5e;
-  --surface: var(--white);
-  --border: var(--ocean-800);
-  --ok-bg: #d9f7e6;
-  --ok-text: #064326;
-  --warn-bg: #fff1c2;
-  --warn-text: #4d3000;
-  --danger: #a3001b;
-  --danger-bg: #ffe3e6;
-  --focus: #ffb703;
-
-  /* Shape & sizing */
-  --radius: 16px;
-  --radius-lg: 24px;
-  --tap: 48px; /* minimum touch target */
-  --tap-lg: 64px;
-  --tap-xl: 88px;
-  --gutter: 16px;
-  --shadow: 0 2px 0 rgba(0, 42, 72, 0.25);
-
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   font-size: 18px;
-  line-height: 1.4;
+  line-height: 1.45;
   color: var(--text);
   background: var(--foam);
   -webkit-font-smoothing: antialiased;
@@ -81,17 +43,34 @@ button {
   touch-action: manipulation; /* no double-tap zoom delay */
 }
 
+a {
+  color: var(--ocean-light);
+  text-underline-offset: 3px;
+}
+
+/* Visible on light AND dark blocks: ink ring + sun halo. */
 :focus-visible {
-  outline: 4px solid var(--focus);
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--sun);
 }
 
 h1,
 h2,
 h3 {
   margin: 0;
-  line-height: 1.2;
-  color: var(--ocean-900);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: var(--display-tracking);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: var(--display-tracking);
+  line-height: 1.05;
 }
 
 .muted {
@@ -116,4 +95,3 @@ h3 {
     transition: none !important;
   }
 }
-
