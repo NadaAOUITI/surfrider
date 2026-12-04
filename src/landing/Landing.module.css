@@ -284,6 +284,39 @@
 
 /* --- Final CTA + footer ----------------------------------------------------- */
 
+/* "Nettoie le spot" game: a deep-ocean card with a turquoise glow */
+.game {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 22px 26px;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 85% 0%, rgba(78, 205, 196, 0.35), transparent 55%),
+    linear-gradient(160deg, var(--ink) 0%, var(--ocean) 100%);
+  color: var(--white);
+  box-shadow: 0 14px 34px rgba(11, 37, 69, 0.25);
+}
+
+.game .h2 {
+  color: var(--white);
+}
+
+.game .kicker {
+  color: var(--lagoon);
+}
+
+.game .checks li::before {
+  background: var(--lagoon);
+  color: var(--ink);
+}
+
+.gameLead {
+  margin: 0 0 20px;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  opacity: 0.92;
+}
+
 .final {
   display: flex;
   flex-direction: column;

@@ -48,6 +48,13 @@ const FEATURES = [
   { icon: '📶', title: 'Sans réseau', text: 'Tout fonctionne hors ligne. L’envoi se fait dès le retour du réseau.' },
 ]
 
+const GAME_POINTS = [
+  'Chaque brique est un vrai signalement de pollution envoyé par les surfeurs',
+  'L’eau passe de trouble à turquoise à mesure que tu nettoies',
+  'Libère les tortues prises dans les filets, surfe les courants',
+  'Une vague gagnée marque le spot « assaini » dans l’appli',
+]
+
 const TRUST = [
   'Gratuit, sans publicité, sans compte : un simple pseudo',
   'Données pseudonymisées : Surfrider ne voit jamais ton pseudo',
@@ -141,6 +148,32 @@ export default function Landing() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className={l.section} aria-labelledby="game">
+          <div className={l.game}>
+            <p className={l.kicker}>Le jeu · Défi Casse-site</p>
+            <h2 id="game" className={l.h2}>
+              Nettoie le spot : casse la vraie pollution
+            </h2>
+            <p className={l.gameLead}>
+              Un casse-briques où la planche est une planche de surf et la balle une goutte d’écume. Sans compte,
+              en 3 minutes. Et en Mode Tempête, c’est ce site qui coule.
+            </p>
+            <ul className={l.checks}>
+              {GAME_POINTS.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+            <div className={l.ctas}>
+              <Go to="/app/nettoie" className={l.primary}>
+                🎮 Jouer
+              </Go>
+              <Go to="/app/nettoie/tempete" className={l.secondaryLight}>
+                🌪️ Mode Tempête
+              </Go>
+            </div>
+          </div>
         </section>
 
         <section className={`${l.section} ${l.ink}`} aria-labelledby="ngo">
