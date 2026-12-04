@@ -79,6 +79,31 @@ delete from public.sessions where is_demo;
 delete from public.users    where is_demo;
 ```
 
+## Défi Capgemini « Casse-site » – Nettoie le spot
+
+Casse-briques où **chaque brique est un vrai signalement de pollution** déclaré par les surfeurs
+sur un spot (`sessions.pollution`, vue `dashboard_sessions`, données de démo incluses).
+Casser les briques = nettoyer le spot. La planche est une planche de surf, la balle une goutte d’écume.
+
+- **URL** : `/app/nettoie` (spot le plus signalé), `/app/nettoie/<spotId>`, `/app/nettoie/tempete`.
+  Aucun profil requis : un examinateur peut ouvrir le lien directement.
+- **Données → briques** : une brique par observation (60 max, les plus récentes). Moins de 12 :
+  complété par les spots les plus proches (niveau « Région », 24 briques). Aucune donnée : « Niveau d’exemple ».
+  En ligne : Supabase (mis en cache dans Dexie) ; hors ligne : cache + sessions du téléphone.
+  Chaque brique cassée affiche sa source : « Signalé le 12/11 · gravité 2 ».
+- **Types** : Déchets (1 coup) · Film huileux (2 coups, ralentit la balle 3 s) · Mousse (2 bulles à
+  attraper) · Couleur de l’eau (tache à l’écran 2 s) · Odeur (ondulation) · Animaux morts (brique grise
+  « ? », non graphique). Gravité 2/3 : +1/+2 coups (fissures).
+- **Mécaniques** : angle selon le point d’impact sur la planche, houle (la planche ondule, désactivable),
+  bonus Wax / Houle (2ᵉ balle) / Bouée (vie), 3 vies, combo ×8, vitesse qui augmente, record par spot.
+- **Finitions** : particules, secousse, ondes d’eau propre, sons Web Audio (coupables), fond qui passe
+  de trouble à turquoise, `prefers-reduced-motion` respecté, pause (bouton, Échap/P, onglet masqué).
+- **Mode Tempête** : la vraie page d’accueil devient le mur : chaque mot, bouton et le logo sont des
+  briques qui tremblent puis tombent. « Remettre le site en état » recharge la page.
+- **Entrées** : carte sur l’écran de confirmation de session, bouton sur chaque fiche spot, menu de l’app.
+- Code : `src/game/` (`level.ts` testé, `engine.ts`, `draw.ts`, `audio.ts`, `Nettoie.tsx`, `Tempete.tsx`).
+  `?debug` expose le moteur (`window.__engine`) pour les tests automatisés.
+
 ## Stack
 
 React + Vite + TypeScript · vite-plugin-pwa · Dexie (IndexedDB) · Supabase (Postgres) · Leaflet (BSD-2) + tuiles OpenStreetMap · Chart.js + react-chartjs-2 (MIT) · déploiement Vercel ou Netlify. Uniquement des technologies libres et gratuites.

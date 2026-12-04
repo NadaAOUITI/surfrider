@@ -85,6 +85,23 @@ export function TabBar({ active, onPlus }: { active: Tab | null; onPlus: () => v
                 <small>Voir les données collectées</small>
               </span>
             </a>
+            <a
+              href="/app/nettoie"
+              className={styles.menuItem}
+              onClick={(e) => {
+                e.preventDefault()
+                setMenuOpen(false)
+                navigate('/app/nettoie')
+              }}
+            >
+              <span aria-hidden="true" style={{ fontSize: 22 }}>
+                🧽
+              </span>
+              <span>
+                <b>Jeu : Nettoie le spot</b>
+                <small>Casse les vrais signalements de pollution</small>
+              </span>
+            </a>
             <p className={styles.menuNote}>
               Écume · logiciel libre (MIT) · Nuit de l’Info 2026
               <br />

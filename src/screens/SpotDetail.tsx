@@ -9,6 +9,7 @@ import { RatingExplanation } from '../components/conditions/RatingExplanation'
 import { useForecast, useNow, useSpot } from '../db/hooks'
 import type { HourPoint, Spot } from '../db/types'
 import { conditionsNow, dailySummaries, dayKey, surfRating, WIND_TYPE_LABELS, windType } from '../lib/surf'
+import { gamePath, navigate } from '../lib/router'
 import s from './screen.module.css'
 import styles from './SpotDetail.module.css'
 
@@ -119,6 +120,10 @@ function SpotDetailView({ spot, onBack, onLogHere }: { spot: Spot; onBack: () =>
             <NextDays hours={record.hours} facing={spot.facing_deg} now={now} />
           </>
         )}
+
+        <BigButton variant="secondary" onClick={() => navigate(gamePath(spot.id))}>
+          🧽 Nettoie ce spot (jeu)
+        </BigButton>
 
         <RatingExplanation rating={c?.rating ?? null} />
 

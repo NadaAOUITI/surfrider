@@ -29,7 +29,11 @@ const MAX_SPOTS_IN_CHART = 12
 
 export default function Dashboard() {
   const { state, retry } = useDashboardData()
-  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
+  // /surfrider?spot=<id> (link from the game's end screen) pre-filters on that spot.
+  const [filters, setFilters] = useState<FilterState>(() => {
+    const spot = new URLSearchParams(window.location.search).get('spot')
+    return spot ? { ...DEFAULT_FILTERS, spotIds: [spot] } : DEFAULT_FILTERS
+  })
 
   useEffect(() => {
     document.title = 'Espace Surfrider – écume'

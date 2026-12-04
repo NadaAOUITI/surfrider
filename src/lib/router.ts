@@ -33,7 +33,7 @@ export function redirectFor(path: string): string | null {
   if (p === '/spots') return PATHS.spots
   const spot = p.match(/^\/spots\/([^/]+)$/)
   if (spot) return `/app/spots/${spot[1]}`
-  if (p.startsWith('/app') && matchRoute(p) === null) return PATHS.home
+  if (p.startsWith('/app') && matchRoute(p) === null && matchGame(p) === null) return PATHS.home
   return null
 }
 
@@ -57,6 +57,23 @@ export function matchRoute(path: string): AppRoute | null {
   if (spot) return { name: 'spot', spotId: decodeURIComponent(spot[1]) }
   return null
 }
+
+/**
+ * "Nettoie le spot" game: /app/nettoie, /app/nettoie/:spotId, /app/nettoie/tempete.
+ * Handled outside the surfer app (no profile needed: opened cold by examiners).
+ */
+export type GameRoute = { mode: 'game'; spotId: string | null } | { mode: 'tempete' }
+
+export function matchGame(path: string): GameRoute | null {
+  const p = clean(path)
+  if (p === '/app/nettoie') return { mode: 'game', spotId: null }
+  if (p === '/app/nettoie/tempete') return { mode: 'tempete' }
+  const m = p.match(/^\/app\/nettoie\/([^/]+)$/)
+  return m ? { mode: 'game', spotId: decodeURIComponent(m[1]) } : null
+}
+
+export const gamePath = (spotId?: string | null) =>
+  spotId ? `/app/nettoie/${encodeURIComponent(spotId)}` : '/app/nettoie'
 
 // --- History -------------------------------------------------------------------------
 
