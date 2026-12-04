@@ -30,6 +30,9 @@ export default defineConfig({
       workbox: {
         // App shell is fully precached so the app opens in airplane mode.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+        // The "Espace Surfrider" dashboard (map + charts) needs the network anyway:
+        // don't make every surfer's phone download it.
+        globIgnores: ['**/Dashboard-*.{js,css}'],
         navigateFallback: '/index.html',
       },
     }),

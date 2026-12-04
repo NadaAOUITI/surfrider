@@ -68,6 +68,10 @@ export default function Home({
           Tes sessions aident Surfrider Foundation à surveiller la qualité de l’eau.
           <br />
           Prévisions : Open-Meteo.com (CC BY 4.0) · Logiciel libre (MIT) · Nuit de l’Info 2026
+          <br />
+          <a href="/surfrider" className={s.footerLink}>
+            Espace Surfrider : voir les données collectées
+          </a>
         </p>
       </main>
     </>

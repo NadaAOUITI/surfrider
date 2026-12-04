@@ -1,0 +1,937 @@
+/* "Espace Surfrider" dashboard — desktop first, stacks on small screens. */
+
+.page {
+  min-height: 100dvh;
+  font-size: 16px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 8px 24px 32px;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 2px solid var(--ocean-100);
+  border-radius: 999px;
+  color: var(--white);
+  font-weight: 700;
+  text-decoration: none;
+}
+.backLink:hover {
+  background: var(--ocean-700);
+}
+
+.demoBanner {
+  margin: 0;
+  padding: 10px 16px;
+  border: 2px dashed var(--warn-text);
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+  text-align: center;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* --- Toolbar & filters ------------------------------------------------------ */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 16px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  flex: 1 1 600px;
+}
+
+.filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filterLabel {
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.segment {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--ocean-800);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ocean-900);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.segment[aria-pressed='true'] {
+  background: var(--ocean-800);
+  color: var(--white);
+}
+
+.dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.dates label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.input {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--ocean-800);
+  border-radius: 12px;
+  background: var(--white);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
+.dropdown {
+  position: relative;
+}
+
+.dropdownButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 220px;
+  padding: 0 14px;
+  border: 2px solid var(--ocean-800);
+  border-radius: 12px;
+  background: var(--white);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.dropdownButton::-webkit-details-marker {
+  display: none;
+}
+.dropdownButton::after {
+  content: '▾';
+  margin-left: auto;
+}
+.dropdown[open] .dropdownButton::after {
+  content: '▴';
+}
+
+.dropdownPanel {
+  position: absolute;
+  z-index: 1100; /* above the Leaflet map */
+  top: calc(100% + 4px);
+  left: 0;
+  width: min(340px, 90vw);
+  max-height: 360px;
+  overflow: auto;
+  padding: 8px;
+  border: 2px solid var(--ocean-800);
+  border-radius: 12px;
+  background: var(--white);
+  box-shadow: 0 8px 24px rgba(0, 26, 44, 0.25);
+}
+
+.dropdownActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.checkList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.check:hover {
+  background: var(--ocean-100);
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ocean-800);
+}
+
+.toolbarEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  font-weight: 700;
+  cursor: pointer;
+}
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.toggleTrack {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border: 2px solid var(--ocean-800);
+  border-radius: 999px;
+  background: var(--white);
+}
+.toggleTrack::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ocean-800);
+  transition: transform 0.15s;
+}
+.toggle input:checked + .toggleTrack {
+  background: var(--ocean-800);
+}
+.toggle input:checked + .toggleTrack::after {
+  background: var(--white);
+  transform: translateX(20px);
+}
+.toggle input:focus-visible + .toggleTrack {
+  outline: 4px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.primaryButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 6px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ocean-800);
+  color: var(--white);
+  font-weight: 800;
+}
+.primaryButton:hover:not(:disabled) {
+  background: var(--ocean-900);
+}
+.primaryButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.buttonSub {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.textButton {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ocean-700);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.textButton:disabled {
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* --- Sections ---------------------------------------------------------------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.sectionTitle {
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.caption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+/* --- Advocacy band ------------------------------------------------------------- */
+
+.band {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 28px;
+  border-radius: var(--radius-lg);
+  background: var(--ocean-900);
+  color: var(--white);
+}
+
+.bandFigures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 32px;
+}
+
+.bandFigure {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+}
+
+.bandNumber {
+  flex: none;
+  color: var(--sun);
+  font-size: clamp(2.8rem, 6vw, 4.2rem);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.bandText {
+  display: flex;
+  flex-direction: column;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.bandSub {
+  margin-top: 4px;
+  color: var(--ocean-100);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.bandContext {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ocean-700);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.bandNote {
+  margin: 0;
+  color: var(--ocean-100);
+  font-size: 0.85rem;
+}
+
+/* --- Key figures ------------------------------------------------------------------ */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.kpiLabel {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.kpiValue {
+  color: var(--ocean-900);
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.kpiHint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.verifyButton {
+  align-self: flex-start;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 2px solid var(--ocean-700);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ocean-700);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.verifyButton:hover {
+  background: var(--ocean-100);
+}
+
+.flagged {
+  position: relative;
+}
+
+.flaggedButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--warn-text);
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 800;
+}
+
+.flaggedIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--warn-text);
+  color: var(--white);
+  font-size: 0.8rem;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1100;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ocean-950);
+  color: var(--white);
+  font-size: 0.9rem;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tooltip p {
+  margin: 0 0 6px;
+}
+.tooltip ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.flagged:hover .tooltip,
+.flagged:focus-within .tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+.dialog {
+  max-width: 460px;
+  padding: 24px;
+  border: 2px solid var(--ocean-800);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+}
+.dialog::backdrop {
+  background: rgba(0, 26, 44, 0.55);
+}
+.dialog p {
+  margin: 8px 0;
+}
+
+.soon {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--ocean-950);
+  font-weight: 900;
+}
+
+/* --- Map ------------------------------------------------------------------------------ */
+
+.mapLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.spotTableWrap {
+  max-height: 600px;
+  overflow: auto;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.spotTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.spotTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 8px;
+  background: var(--ocean-800);
+  color: var(--white);
+  font-weight: 800;
+  text-align: right;
+}
+.spotTable thead th:first-child,
+.spotTable tbody th {
+  text-align: left;
+}
+.spotTable td,
+.spotTable tbody th {
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ocean-100);
+}
+.spotTable td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.spotTable td .legendDot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.spotLink {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ocean-700);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.map {
+  height: 600px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.markerWrap {
+  background: none;
+  border: 0;
+}
+
+.marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ocean-950);
+  color: var(--white);
+  font: 800 13px system-ui, sans-serif;
+  opacity: 0.92;
+}
+
+.popup {
+  font: 14px system-ui, sans-serif;
+  color: var(--text);
+}
+.popup strong {
+  font-size: 1rem;
+}
+.popup dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 8px 0 0;
+}
+.popup dt {
+  color: var(--text-muted);
+}
+.popup dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legendDot {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ocean-950);
+}
+
+/* --- Charts ----------------------------------------------------------------------------- */
+
+.chartsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.chartWide {
+  grid-column: 1 / -1;
+}
+
+.chartCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.chartTitle {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.chartBox {
+  position: relative;
+  width: 100%;
+}
+
+.chartLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.legendSwatch {
+  width: 28px;
+  height: 14px;
+  border: 1px solid var(--warn-text);
+}
+
+.emptyChart {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.dataTable summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ocean-700);
+  font-weight: 700;
+  cursor: pointer;
+}
+.dataTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.dataTable th,
+.dataTable td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ocean-100);
+  text-align: left;
+}
+.dataTable td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Rain × pollution -------------------------------------------------------------------- */
+
+.rainRows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.rainRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 2px solid var(--ocean-200);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.rainLabel {
+  margin: 0;
+  font-weight: 800;
+}
+
+.rainNumber {
+  margin: 0;
+  color: var(--ocean-900);
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.rainTrack {
+  height: 16px;
+  border-radius: 999px;
+  background: var(--ocean-100);
+  overflow: hidden;
+}
+
+.rainBar {
+  height: 100%;
+  border-radius: 999px;
+}
+.barWet {
+  background: var(--danger);
+}
+.barDry {
+  background: var(--ocean-700);
+}
+
+/* --- States ---------------------------------------------------------------------------- */
+
+.stateBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  border: 2px dashed var(--ocean-700);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+}
+.stateBox p {
+  margin: 0;
+}
+
+.stateTitle {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.skel {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--ocean-100) 25%, #eaf8fc 50%, var(--ocean-100) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.skelBand {
+  height: 170px;
+}
+.skelKpi {
+  height: 120px;
+}
+.skelMap {
+  height: 480px;
+}
+.skelChart {
+  height: 320px;
+}
+
+/* --- Footer ------------------------------------------------------------------------------ */
+
+.footer {
+  padding-top: 16px;
+  border-top: 2px solid var(--ocean-100);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.footer p {
+  margin: 4px 0;
+}
+.footer a {
+  color: var(--ocean-700);
+  font-weight: 700;
+}
+
+/* --- Responsive --------------------------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .main {
+    padding: 8px var(--gutter) 24px;
+  }
+  .bandFigures,
+  .chartsGrid,
+  .rainRows,
+  .mapLayout {
+    grid-template-columns: 1fr;
+  }
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .band {
+    padding: 20px;
+  }
+  .map,
+  .skelMap {
+    height: 420px;
+  }
+  .spotTableWrap {
+    max-height: 360px;
+  }
+  .toolbarEnd {
+    justify-content: flex-start;
+  }
+  .tooltip {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .bandFigure {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .spotTable {
+    font-size: 0.82rem;
+  }
+  .spotTable thead th,
+  .spotTable td,
+  .spotTable tbody th {
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .kpis {
+    grid-template-columns: 1fr;
+  }
+  .kpiValue {
+    font-size: 1.7rem;
+  }
+  .dropdownButton {
+    min-width: 0;
+    width: 100%;
+  }
+  .filterGroup {
+    flex: 1 1 100%;
+  }
+}

@@ -135,6 +135,14 @@
   font-size: 0.85rem;
 }
 
+/* Discreet text link, still a comfortable touch target */
+.footerLink {
+  display: inline-block;
+  padding: 12px 4px;
+  color: var(--ocean-700);
+  font-weight: 700;
+}
+
 .center {
   min-height: 60dvh;
   display: flex;

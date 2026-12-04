@@ -54,9 +54,34 @@ Cumul de pluie des 48 dernières heures : ≥ 10 mm alerte orange, ≥ 20 mm ale
 
 Prévisions fournies par [Open-Meteo](https://open-meteo.com) (API Marine et Météo), sous licence **CC BY 4.0** — appelées directement depuis le téléphone, sans clé. La houle est lue à un point au large (`forecast_lat/lng`), le vent et la pluie sur la plage.
 
+## Fonctionnalité 3 – Espace Surfrider
+
+Page publique **`/surfrider`** (sans connexion, lien discret en bas de l’accueil) qui transforme les sessions en arguments pour une surveillance de la qualité de l’eau **toute l’année** (aujourd’hui, elle n’est obligatoire qu’en été).
+
+- **Bandeau plaidoyer** : part des sessions et des heures d’exposition hors de la saison de surveillance (15 juin – 15 septembre, constante `MONITORING_SEASON` dans `src/lib/stats.ts`).
+- **Chiffres clés** : sessions, temps d’exposition total (bouton « Vérifier ce chiffre », futur *Data Detective*), surfeurs actifs, % de sessions avec pollution, durée moyenne, et « N sessions signalées » (types d’anomalies au survol).
+- **Carte** Leaflet + OpenStreetMap : un cercle par spot (taille et nombre = sessions, couleur = taux de pollution), tableau des spots à côté.
+- **Graphiques** (Chart.js) : sessions par mois (saison de surveillance en jaune), types de pollution, produits utilisés, exposition par spot. Valeurs écrites sur les barres et tableau de données sous chaque graphique.
+- **Pluie × pollution** : % de sessions avec pollution après ≥ 10 mm de pluie sur 48 h, contre temps sec (sessions sans conditions exclues de cette comparaison seulement).
+- **Filtres** : période (30 jours, 3 mois, 12 mois, tout, dates), spots, activité, et « Inclure les données de démonstration ». Tout suit les filtres, export compris.
+- **Export CSV** anonymisé : UTF-8 avec BOM, séparateur `;`, virgule décimale, en-têtes en français, conditions et pollution à plat. Aucun pseudo ni identifiant utilisateur : chaque surfeur est remplacé par un pseudonyme haché stable (`S-…`).
+
+Les données viennent de la vue Supabase `dashboard_sessions` (migration 003), qui n’expose ni pseudo, ni identifiant utilisateur, ni identifiant d’appareil, ni position GPS. Tous les calculs sont des fonctions pures testées (`src/lib/stats.ts`, `src/lib/csv.ts`).
+
+### Données de démonstration
+
+[`supabase/seed/demo_seed.sql`](supabase/seed/demo_seed.sql) : 40 surfeurs fictifs et 305 sessions sur 12 mois (plus de sessions l’été mais beaucoup hors saison, week-ends plus chargés, pollution plus fréquente après la pluie, crème solaire surtout l’été), avec quelques anomalies volontaires pour une future fonctionnalité : 2 doublons exacts, 1 fin avant le début, 1 session de 11 h, 1 session sans fin. Toutes les lignes ont `is_demo = true`.
+
+Le fichier est généré par `node scripts/generate-demo-seed.mjs [AAAA-MM-JJ]` (date du dernier jour, résultat identique à chaque exécution). Pour supprimer la démo :
+
+```sql
+delete from public.sessions where is_demo;
+delete from public.users    where is_demo;
+```
+
 ## Stack
 
-React + Vite + TypeScript · vite-plugin-pwa · Dexie (IndexedDB) · Supabase (Postgres) · déploiement Vercel ou Netlify. Uniquement des technologies libres et gratuites.
+React + Vite + TypeScript · vite-plugin-pwa · Dexie (IndexedDB) · Supabase (Postgres) · Leaflet (BSD-2) + tuiles OpenStreetMap · Chart.js + react-chartjs-2 (MIT) · déploiement Vercel ou Netlify. Uniquement des technologies libres et gratuites.
 
 ## Lancer le projet
 
@@ -73,7 +98,7 @@ Autres commandes :
 ```bash
 npm run build     # build de production dans dist/
 npm run preview   # sert le build (le service worker PWA n’est actif qu’ici)
-npm test          # tests unitaires : anomalies, note de surf, vent, marée, pluie (Vitest)
+npm test          # tests unitaires : anomalies, note de surf, vent, marée, pluie, statistiques, CSV (Vitest)
 npm run lint      # oxlint
 ```
 
@@ -92,7 +117,7 @@ Le fichier `.env` n’est **jamais** commité. Sur Vercel/Netlify, ajouter ces v
 
 1. Créer un projet sur [supabase.com](https://supabase.com) (offre gratuite).
 2. Ouvrir **SQL Editor**, coller tout le contenu de [`supabase/schema.sql`](supabase/schema.sql) et cliquer sur **Run**. Le script peut être relancé sans risque.
-3. Exécuter ensuite, dans l’ordre, chaque fichier de [`supabase/migrations/`](supabase/migrations) (ex. `002_feature2_conditions.sql` : orientation des spots, point de prévision, colonne `conditions` des sessions). **Base existante : lancer la migration avant de déployer la fonctionnalité 2.**
+3. Exécuter ensuite, dans l’ordre, chaque fichier de [`supabase/migrations/`](supabase/migrations) (`002_feature2_conditions.sql` : orientation des spots, point de prévision, colonne `conditions` des sessions ; `003_feature3_dashboard.sql` : `is_demo`, fin de session facultative, vue `dashboard_sessions`). **Base existante : lancer chaque migration avant de déployer la fonctionnalité correspondante.** Optionnel : coller ensuite [`supabase/seed/demo_seed.sql`](supabase/seed/demo_seed.sql) pour les données de démonstration.
 4. Copier l’URL du projet et la clé `anon` (Project Settings → API) dans `.env`.
 
 Tables : `users`, `spots` (22 spots du Pays basque et des Landes pré-remplis), `sessions`.

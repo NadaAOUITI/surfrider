@@ -138,6 +138,8 @@ export const FLAGS = [
   'gps_far_from_spot',
   'possible_duplicate',
   'crowd_outlier',
+  /** Session without an end time (end_at null). Never set by this app; can come from other sources. */
+  'missing_end',
 ] as const
 export type Flag = (typeof FLAGS)[number]
 

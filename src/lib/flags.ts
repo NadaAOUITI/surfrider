@@ -127,5 +127,12 @@ export function explainFlag(flag: Flag, input: FlagInput, usualDurationMin: numb
         message: 'Ta position est à plus de 2 km du spot choisi.',
         fix: null,
       }
+    case 'missing_end':
+      // Not produced by this app (the end is always set), kept for exhaustiveness.
+      return {
+        title: 'Heure de fin manquante',
+        message: 'Cette session n’a pas d’heure de sortie de l’eau.',
+        fix: { label: `Mettre la fin à ${toTimeInput(usualEnd)}`, patch: { end_at: usualEnd } },
+      }
   }
 }

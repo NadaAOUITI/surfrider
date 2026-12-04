@@ -4,7 +4,9 @@
 -- Idempotent: safe to run several times.
 --
 -- Fresh install: run this file, THEN every file in supabase/migrations/ in
--- order (002_feature2_conditions.sql adds surf-condition columns + seed values).
+-- order (002_feature2_conditions.sql adds surf-condition columns + seed values,
+-- 003_feature3_dashboard.sql adds is_demo, nullable end_at and the dashboard
+-- view). Optional demo data: supabase/seed/demo_seed.sql.
 --
 -- Important: anomalies are FLAGGED, never blocked. Do not add CHECK constraints
 -- that would reject odd sessions (end before start, very long sessions, ...):
