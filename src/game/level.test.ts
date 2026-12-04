@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PollutionType, Severity } from '../db/types'
-import { buildCampaign, buildLevel, COLS, MAX_BRICKS, REGION_TARGET, shortDate, summarizeSpots, type Report } from './level'
+import { buildCampaign, buildLevel, COLS, FIRST_WAVE_BRICKS, MAX_BRICKS, NEXT_WAVE_BRICKS, REGION_TARGET, shortDate, summarizeSpots, type Report } from './level'
 
 let n = 0
 function rep(spot: string, type: PollutionType = 'dechets', severity: Severity = 1, p: Partial<Report> = {}): Report {
@@ -106,6 +106,9 @@ describe('buildLevel', () => {
   it('campaign without data: 3 sample waves', () => {
     const waves = buildCampaign([], null)
     expect(waves.map((w) => w.kind)).toEqual(['sample', 'sample', 'sample'])
+    // short waves for demos, still with every type
+    expect(waves.map((w) => w.bricks.length)).toEqual([FIRST_WAVE_BRICKS, NEXT_WAVE_BRICKS, NEXT_WAVE_BRICKS])
+    expect(new Set(waves[1].bricks.map((b) => b.type)).size).toBeGreaterThanOrEqual(5)
   })
 
   it('formats the source date in Paris time', () => {

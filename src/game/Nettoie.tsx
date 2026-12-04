@@ -12,14 +12,15 @@ import {
   type PointerEvent,
 } from 'react'
 import { Logo } from '../components'
+import { markSpotCleaned } from '../lib/gameCleaned'
 import { gamePath, navigate, PATHS, type GameRoute } from '../lib/router'
 import { Sfx } from './audio'
 import { useGameData, type GameData } from './data'
 import { brickRect, wallGeometry } from './draw'
 import { Engine, type GBrick, type Hud } from './engine'
 import { buildCampaign, summarizeSpots, WAVES, type Level } from './level'
-import { saveRun, topRows, type BoardRow } from './leaderboard'
-import { Hearts, MuteButton } from './ui'
+import { loadBoard, saveRun, topRows, type BoardRow } from './leaderboard'
+import { Hearts, IconButton, MuteButton } from './ui'
 import g from './nettoie.module.css'
 
 const Tempete = lazy(() => import('./Tempete'))
@@ -28,6 +29,11 @@ const TIDE_KEY = 'nettoie_houle'
 const bestKey = (level: Level) => `nettoie_best_${level.spot_id ?? 'exemple'}`
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const pl = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`
+const TEMPETE = '/app/nettoie/tempete'
+const goTempete = (e: { preventDefault: () => void }) => {
+  e.preventDefault()
+  navigate(TEMPETE)
+}
 
 /** Engine bricks of a level (positions come from rectsFor). */
 function toGBricks(level: Level): GBrick[] {
@@ -114,6 +120,18 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
   const [best, setBest] = useState(() => Number(localStorage.getItem(bestKey(level)) ?? 0))
   const [record, setRecord] = useState(false)
   const [board, setBoard] = useState<BoardRow[]>([])
+  /** Leaderboard overlay: null = closed; else the rows and whether to resume on close. */
+  const [boardView, setBoardView] = useState<{ rows: BoardRow[]; resume: boolean } | null>(null)
+  const openBoard = () => {
+    const eng = engine.current
+    const resume = phase === 'play' && (eng?.status === 'playing' || eng?.status === 'ready')
+    if (resume) eng?.setPaused(true)
+    setBoardView({ rows: topRows(loadBoard(level.spot_id ?? 'exemple'), '', 5), resume })
+  }
+  const closeBoard = () => {
+    if (boardView?.resume) engine.current?.setPaused(false)
+    setBoardView(null)
+  }
 
   const toggleMute = () => {
     sfx.setMuted(!muted)
@@ -142,6 +160,13 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
     }, 700)
     return () => clearTimeout(id)
   }, [hud.status, phase, level])
+
+  // A cleared wave marks its spot as cleaned in the app (badge on the spot list / page).
+  useEffect(() => {
+    if (hud.status !== 'cleared' && !(hud.status === 'won' && hud.broken >= hud.needed)) return
+    const lvl = levels[hud.wave - 1]
+    if (lvl && lvl.kind !== 'sample' && lvl.spot_id) markSpotCleaned(lvl.spot_id)
+  }, [hud.status, hud.wave, hud.broken, hud.needed, levels])
 
   // Wave cleared (after the surfer's wave) → choice card: next wave or finish.
   const nextWave = () => {
@@ -233,6 +258,9 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
               </span>
             </span>
             <span className={g.hudButtons}>
+              <IconButton label="Top Surfeurs" onClick={openBoard}>
+                🏆
+              </IconButton>
               <MuteButton muted={muted} onToggle={toggleMute} />
               <button
                 type="button"
@@ -272,7 +300,32 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
           </div>
         )}
 
-        {phase === 'play' && paused && (
+        {boardView && (
+          <div className={g.overlay} style={{ zIndex: 4 }}>
+            <div className={`${g.card} ${g.compact}`} role="dialog" aria-modal="true" aria-labelledby="board-title">
+              <h2 id="board-title">🏆 Top Surfeurs</h2>
+              <p className={g.boardSub}>{level.kind === 'sample' ? 'Niveau d’exemple' : level.spot_name} · sur ce téléphone</p>
+              {boardView.rows.length ? (
+                <ol className={g.board}>
+                  {boardView.rows.map((r) => (
+                    <li key={r.id}>
+                      <span>{r.rank}</span>
+                      <span>{r.handle}</span>
+                      <b>{r.score}</b>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p>Pas encore de partie ici : sois le premier !</p>
+              )}
+              <button type="button" className={g.primary} onClick={closeBoard} autoFocus>
+                {boardView.resume ? 'Reprendre' : 'Fermer'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'play' && paused && !boardView && (
           <div className={g.overlay}>
             <div className={g.card} role="dialog" aria-modal="true" aria-labelledby="pause-title">
               <h2 id="pause-title">Pause</h2>
@@ -313,6 +366,11 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
               <button type="button" className={g.primary} onClick={play} autoFocus>
                 Jouer
               </button>
+              <a href={TEMPETE} className={g.stormCard} onClick={goTempete}>
+                <span className={g.stormBadge}>DÉFI CASSE-SITE</span>
+                <b>🌪️ Mode Tempête : démolis le site !</b>
+                <span>Casse les vrais composants d’Écume</span>
+              </a>
               {options.length > 1 && (
                 <label className={g.select}>
                   <span>Changer de spot</span>
@@ -330,17 +388,10 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
                   <input type="checkbox" checked={tide} onChange={(e) => toggleTide(e.target.checked)} /> 🌊 Effet Houle
                 </label>
                 <MuteButton muted={muted} onToggle={toggleMute} withLabel />
+                <button type="button" className={g.textToggle} onClick={openBoard}>
+                  🏆 Top Surfeurs
+                </button>
               </div>
-              <a
-                href="/app/nettoie/tempete"
-                className={g.link}
-                onClick={(e) => {
-                  e.preventDefault()
-                  navigate('/app/nettoie/tempete')
-                }}
-              >
-                Mode Tempête 🌪️
-              </a>
               <p className={g.source}>
                 {data.source === 'online' ? '● En direct' : data.source === 'cache' ? '○ Hors ligne (cache)' : '○ Hors ligne'}
               </p>
@@ -353,7 +404,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
             <div className={g.card} role="dialog" aria-modal="true" aria-labelledby="end-title">
               <h2 id="end-title">
                 {hud.status === 'lost'
-                  ? 'Plus de planche…'
+                  ? 'Plus de cœurs ! 💔'
                   : hud.wave >= levels.length
                     ? 'Océan nettoyé ! 🌊'
                     : `${pl(hud.wave, 'vague nettoyée', 'vagues nettoyées')} ! 🌊`}
@@ -389,6 +440,9 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
               </button>
               <a className={g.secondary} href={level.spot_id && level.kind !== 'sample' ? `${PATHS.dashboard}?spot=${encodeURIComponent(level.spot_id)}` : PATHS.dashboard}>
                 Données du spot
+              </a>
+              <a href={TEMPETE} className={g.stormButton} onClick={goTempete}>
+                🌪️ Essayer Mode Tempête
               </a>
               <a
                 className={g.secondary}

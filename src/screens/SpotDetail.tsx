@@ -9,6 +9,8 @@ import { RatingExplanation } from '../components/conditions/RatingExplanation'
 import { useForecast, useNow, useSpot } from '../db/hooks'
 import type { HourPoint, Spot } from '../db/types'
 import { conditionsNow, dailySummaries, dayKey, surfRating, WIND_TYPE_LABELS, windType } from '../lib/surf'
+import { GameCleanedBadge } from '../components/GameCleanedBadge'
+import { useCleanedSpots } from '../lib/gameCleaned'
 import { gamePath, navigate } from '../lib/router'
 import s from './screen.module.css'
 import styles from './SpotDetail.module.css'
@@ -38,6 +40,7 @@ export default function SpotDetail({
 function SpotDetailView({ spot, onBack, onLogHere }: { spot: Spot; onBack: () => void; onLogHere: (id: string) => void }) {
   const { record, refreshing, error, online, refresh } = useForecast(spot)
   const now = useNow()
+  const cleaned = useCleanedSpots()
   const c = record ? conditionsNow(record.hours, spot.facing_deg, now) : null
   const h = c?.hour ?? null
 
@@ -52,6 +55,8 @@ function SpotDetailView({ spot, onBack, onLogHere }: { spot: Spot; onBack: () =>
         <LinkButton className={s.back} onClick={onBack}>
           <IconArrowLeft size={20} /> Retour
         </LinkButton>
+
+        {cleaned[spot.id] && <GameCleanedBadge />}
 
         {!record || !c ? (
           <Card>

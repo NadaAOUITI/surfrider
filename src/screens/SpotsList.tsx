@@ -4,7 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState } from 'react'
 import { IconArrowLeft, IconSearch, LinkButton, WaveHeader } from '../components'
 import { RatingBadge, StarButton } from '../components/conditions/bits'
+import { GameCleanedBadge } from '../components/GameCleanedBadge'
 import { db } from '../db/db'
+import { useCleanedSpots } from '../lib/gameCleaned'
 import { useFavoriteIds, useNow, useSpots } from '../db/hooks'
 import { distanceM, formatDistance, type LatLng } from '../lib/geo'
 import { getCachedFix, warmUpLocation } from '../lib/location'
@@ -19,6 +21,7 @@ export default function SpotsList({ onBack, onOpenSpot }: { onBack: () => void; 
   const favorites = useFavoriteIds()
   const forecasts = useLiveQuery(() => db.forecasts.toArray(), [], [])
   const now = useNow()
+  const cleaned = useCleanedSpots()
   const [query, setQuery] = useState('')
   const [position, setPosition] = useState<LatLng | null>(() => getCachedFix())
 
@@ -80,6 +83,7 @@ export default function SpotsList({ onBack, onOpenSpot }: { onBack: () => void; 
                   {sp.city}
                   {sp.distance !== null && ` · ${formatDistance(sp.distance)}`}
                 </span>
+                {cleaned[sp.id] && <GameCleanedBadge compact />}
                 {sp.rating && (
                   <span className={styles.rating}>
                     <RatingBadge score={sp.rating.score} label={sp.rating.label} size="sm" />

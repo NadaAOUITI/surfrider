@@ -50,7 +50,7 @@ interface Ball {
   trail: { x: number; y: number }[]
 }
 
-type DropKind = 'wax' | 'swell' | 'buoy'
+type DropKind = 'multi' | 'long' | 'heart'
 interface Drop {
   kind: DropKind
   x: number
@@ -109,8 +109,10 @@ const WASH_S = 2
 const BALL_R = 7
 const BOARD_H = 15
 const LIVES = 3
-const MAX_LIVES = 5
-const BONUS_CHANCE = 0.12
+const MAX_LIVES = 3
+/** ~1 broken piece in 5 drops a power-up bubble. */
+const BONUS_CHANCE = 0.2
+const MAX_BALLS = 6
 const WAX_S = 10
 const SLOW_S = 3
 const KEY_SPEED = 950 // px/s
@@ -126,9 +128,9 @@ const MAX_CALLOUTS = 2
 const MAX_LABELS = 2
 
 const BONUS_STYLE: Record<DropKind, { label: string; fill: string }> = {
-  wax: { label: 'Wax', fill: '#ffc857' },
-  swell: { label: 'Houle', fill: '#13c4a3' },
-  buoy: { label: 'Bouée', fill: '#ff6b4a' },
+  multi: { label: '🫧 Multi-Écume', fill: '#9ee8f5' },
+  long: { label: '🛹 Longboard', fill: '#ffc857' },
+  heart: { label: '❤️ Cœur', fill: '#ff8fa3' },
 }
 
 const COMBO_TEXT: Record<number, string> = {
@@ -155,7 +157,7 @@ export class Engine {
   private cfg: WaveConfig
   private balls: Ball[] = []
   private board = { x: 0, w: 0, target: 0, v: 0 }
-  private waxUntil = 0
+  private longUntil = 0
   private keys = { left: false, right: false }
   private drops: Drop[] = []
   private bubbles: Bubble[] = []
@@ -358,7 +360,7 @@ export class Engine {
     // board (with tilt from its speed)
     const kd = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0)
     if (kd) this.board.target = this.board.x + kd * KEY_SPEED * dt
-    const targetW = this.waxUntil > this.t ? this.baseBoardW() * 1.6 : this.baseBoardW()
+    const targetW = this.longUntil > this.t ? this.baseBoardW() * 1.45 : this.baseBoardW()
     this.board.w += (targetW - this.board.w) * Math.min(1, dt * 8)
     const half = this.board.w / 2
     this.board.target = Math.max(half, Math.min(this.W - half, this.board.target))
@@ -424,7 +426,7 @@ export class Engine {
     })
     for (const d of this.drops) d.y += 150 * dt
     this.drops = this.drops.filter((d) => {
-      if (this.caught(d.x, d.y, 12, by)) {
+      if (this.caught(d.x, d.y, 15, by)) {
         this.applyBonus(d)
         return false
       }
@@ -542,7 +544,7 @@ export class Engine {
         break
     }
     if (Math.random() < BONUS_CHANCE) {
-      const kinds: DropKind[] = ['wax', 'swell', 'buoy']
+      const kinds: DropKind[] = ['multi', 'long', 'heart']
       this.drops.push({ kind: kinds[Math.floor(Math.random() * 3)], x: cx, y: cy })
     }
     this.encourage(br)
@@ -595,19 +597,23 @@ export class Engine {
   private applyBonus(d: Drop) {
     this.o.sfx.bonus()
     const by = this.boardY()
-    if (d.kind === 'wax') {
-      this.waxUntil = this.t + WAX_S
-      this.label(this.board.x, by - 30, 'Wax : planche plus large !')
-    } else if (d.kind === 'swell') {
-      const src = this.balls.find((b) => !b.stuck) ?? this.balls[0]
-      if (src) {
-        const a = Math.atan2(src.dx, -src.dy) + 0.5
-        this.balls.push({ ...src, trail: [], stuck: false, dx: Math.sin(a), dy: -Math.abs(Math.cos(a)) })
+    if (d.kind === 'long') {
+      this.longUntil = this.t + WAX_S
+      this.label(this.board.x, by - 30, 'Longboard : planche +45 % !')
+    } else if (d.kind === 'multi') {
+      // every moving ball splits in 3 (capped so it stays readable)
+      for (const src of this.balls.filter((b) => !b.stuck)) {
+        const a = Math.atan2(src.dx, -src.dy)
+        for (const da of [-0.45, 0.45]) {
+          if (this.balls.length >= MAX_BALLS) break
+          const n = a + da
+          this.balls.push({ ...src, trail: [], dx: Math.sin(n), dy: -Math.abs(Math.cos(n)) })
+        }
       }
-      this.label(this.board.x, by - 30, 'Houle : une balle de plus !')
+      this.label(this.board.x, by - 30, 'Multi-Écume : 3 balles !')
     } else {
       this.lives = Math.min(MAX_LIVES, this.lives + 1)
-      this.label(this.board.x, by - 30, 'Bouée : une vie en plus !')
+      this.label(this.board.x, by - 30, 'Cœur bonus !')
     }
     this.emit()
   }
@@ -616,7 +622,7 @@ export class Engine {
     this.lives -= 1
     this.combo = 0
     this.drops = []
-    this.waxUntil = 0
+    this.longUntil = 0
     this.ramp *= 0.4 // breather after a lost board
     if (this.lives <= 0) {
       this.status = 'lost'
@@ -687,7 +693,13 @@ export class Engine {
   draw(ctx: CanvasRenderingContext2D) {
     const { W, H } = this
     ctx.save()
-    if (this.o.drawWorld) drawOcean(ctx, W, H, this.t, this.cleaned, this.shoreY(), this.calm)
+    if (this.o.drawWorld) {
+      // water clears with the wave progress; fish flee as the surfer's wave passes
+      const progress = Math.min(1, this.broken / this.needed)
+      const washK = Math.min(1, (this.t - this.washT0) / WASH_S)
+      const flee = this.status === 'washing' ? washK : this.status === 'cleared' ? 1 : 0
+      drawOcean(ctx, W, H, this.t, progress, this.shoreY(), this.calm, flee)
+    }
     else ctx.clearRect(0, 0, W, H)
     if (this.shakeUntil > this.t) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6)
 
@@ -726,20 +738,33 @@ export class Engine {
     }
 
     for (const d of this.drops) {
+      // a power-up bubble: glossy sphere with a coloured rim, wobbling as it falls
       const st = BONUS_STYLE[d.kind]
-      ctx.font = '800 12px Inter, system-ui, sans-serif'
-      const w = ctx.measureText(st.label).width + 20
+      const r = 15
+      const x = d.x + (this.calm ? 0 : Math.sin(this.t * 6 + d.x) * 3)
+      const bub = ctx.createRadialGradient(x - 5, d.y - 6, 2, x, d.y, r)
+      bub.addColorStop(0, 'rgba(255,255,255,0.95)')
+      bub.addColorStop(0.5, 'rgba(255,255,255,0.35)')
+      bub.addColorStop(1, st.fill)
+      ctx.fillStyle = bub
       ctx.beginPath()
-      ctx.roundRect(d.x - w / 2, d.y - 12, w, 24, 12)
-      ctx.fillStyle = st.fill
+      ctx.arc(x, d.y, r, 0, Math.PI * 2)
       ctx.fill()
-      ctx.lineWidth = 2
-      ctx.strokeStyle = '#0b2545'
+      ctx.lineWidth = 2.5
+      ctx.strokeStyle = st.fill
       ctx.stroke()
-      ctx.fillStyle = '#0b2545'
+      const [icon, ...words] = st.label.split(' ')
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(st.label, d.x, d.y + 1)
+      ctx.font = '16px system-ui, sans-serif'
+      ctx.fillText(icon, x, d.y + 1)
+      // name under the bubble
+      ctx.font = '800 11px Inter, system-ui, sans-serif'
+      ctx.lineWidth = 3
+      ctx.strokeStyle = '#0b2545'
+      ctx.strokeText(words.join(' '), x, d.y + r + 9)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(words.join(' '), x, d.y + r + 9)
     }
 
     // encouragement: under the board and the ball, never hiding them
@@ -747,7 +772,7 @@ export class Engine {
 
     if (this.status !== 'idle') {
       const tilt = this.calm ? 0 : Math.max(-0.15, Math.min(0.15, this.board.v / 3000))
-      drawSurfboard(ctx, this.board.x, this.boardY(), this.board.w, BOARD_H, tilt, this.waxUntil > this.t)
+      drawSurfboard(ctx, this.board.x, this.boardY(), this.board.w, BOARD_H, tilt, this.longUntil > this.t)
     }
     for (const b of this.balls) drawFoamBall(ctx, b.x, b.y, BALL_R, b.stuck ? [] : b.trail, b.slowUntil > this.t)
     if (this.status === 'washing') {

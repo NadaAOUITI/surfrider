@@ -74,17 +74,26 @@ export function drawOcean(
   clean: number,
   shoreY: number,
   calm: boolean,
+  /** 0 → 1 while the surfer's wave passes: the fish swim away. */
+  flee = 0,
 ): number {
   const tt = calm ? 0 : t
+  // ease so the change is visible from the first pieces cleaned
+  const c = Math.min(1, Math.max(0, clean)) ** 0.8
 
-  // 1. depth: deep far out, lighter over the sandbank
+  // 1. depth: murky brownish-olive when polluted → crystal-clear turquoise when clean
   const g = ctx.createLinearGradient(0, 0, 0, shoreY)
-  g.addColorStop(0, mix([24, 52, 70], [6, 52, 92], clean))
-  g.addColorStop(0.45, mix([36, 78, 90], [10, 92, 128], clean))
-  g.addColorStop(0.8, mix([58, 112, 108], [20, 150, 158], clean))
-  g.addColorStop(1, mix([84, 140, 126], [52, 196, 184], clean))
+  g.addColorStop(0, mix([52, 54, 38], [0, 92, 138], c))
+  g.addColorStop(0.45, mix([74, 74, 46], [0, 136, 168], c))
+  g.addColorStop(0.8, mix([98, 94, 58], [22, 184, 188], c))
+  g.addColorStop(1, mix([118, 110, 70], [84, 224, 210], c))
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
+
+  // sea life, deep under the surface: appears once the wave is 75 % clean
+  const life = Math.min(1, Math.max(0, (clean - 0.75) / 0.25)) * 0.45
+  if (life > 0.01) drawSeaLife(ctx, W, shoreY, tt, life, flee)
+  clean = c
   // darker patches (rocks / deep holes), soft
   for (const [px, py, r] of [
     [0.18, 0.3, 0.32],
@@ -171,9 +180,10 @@ export function drawOcean(
   const swash = calm ? 0 : Math.sin((tt * Math.PI * 2) / 5) * 8
   const line = shoreY + swash
   const sand = ctx.createLinearGradient(0, shoreY - 10, 0, H)
-  sand.addColorStop(0, '#c9a86e') // wet sand
-  sand.addColorStop(0.3, '#e3c890')
-  sand.addColorStop(1, '#f5e5c2')
+  // dull, ashy sand when polluted → warm golden sand when clean
+  sand.addColorStop(0, mix([120, 114, 98], [201, 160, 96], clean)) // wet sand
+  sand.addColorStop(0.3, mix([150, 144, 128], [236, 200, 128], clean))
+  sand.addColorStop(1, mix([172, 166, 150], [248, 226, 170], clean))
   ctx.fillStyle = sand
   ctx.fillRect(0, shoreY - 10, W, H - shoreY + 10)
   ctx.fillStyle = 'rgba(150,110,55,0.28)'
@@ -193,8 +203,8 @@ export function drawOcean(
 
   // 5. shallow water sliding up the sand, translucent so the sand shows through
   const shallow = ctx.createLinearGradient(0, shoreY - 40, 0, line + 6)
-  shallow.addColorStop(0, mix([84, 140, 126], [52, 196, 184], clean, 1))
-  shallow.addColorStop(1, mix([140, 170, 140], [140, 225, 210], clean, 0.55))
+  shallow.addColorStop(0, mix([118, 110, 70], [84, 224, 210], clean, 1))
+  shallow.addColorStop(1, mix([140, 130, 96], [150, 238, 222], clean, 0.55))
   ctx.fillStyle = shallow
   ctx.beginPath()
   ctx.moveTo(0, shoreY - 40)
@@ -227,6 +237,79 @@ export function drawOcean(
   wavePath(ctx, W, line - 20, 3, 90, tt * 1.4 + 2)
   ctx.stroke()
   return line
+}
+
+const FISH = [
+  { y: 0.34, speed: 34, size: 11, body: '#ffb347', fin: '#ff6b4a', dir: 1, off: 0 },
+  { y: 0.46, speed: 26, size: 9, body: '#ffe066', fin: '#f4a300', dir: -1, off: 120 },
+  { y: 0.52, speed: 40, size: 8, body: '#7ad7f0', fin: '#2a8fbd', dir: 1, off: 260 },
+  { y: 0.6, speed: 30, size: 12, body: '#ff8fab', fin: '#d6336c', dir: -1, off: 60 },
+  { y: 0.68, speed: 22, size: 8, body: '#b8f2a0', fin: '#4caf50', dir: 1, off: 330 },
+  { y: 0.4, speed: 28, size: 7, body: '#ffffff', fin: '#ffc857', dir: 1, off: 190 },
+]
+
+/**
+ * Seabed seen through the water: seaweed swaying along the bottom of the
+ * water and small fish swimming. Soft and faded (alpha ≤ 0.45) so it reads
+ * as deep under the surface and never competes with the ball or the board.
+ */
+function drawSeaLife(ctx: CanvasRenderingContext2D, W: number, shoreY: number, t: number, alpha: number, flee: number) {
+  ctx.save()
+  // seaweed (algues), rooted just above the shallows
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 6; i++) {
+    const x = ((i + 0.5) / 6) * W + Math.sin(i * 7.3) * 18
+    const base = shoreY - 26 - (i % 2) * 14
+    const h = 60 + (i % 3) * 26
+    const sway = Math.sin(t * 1.2 + i) * 12
+    ctx.globalAlpha = alpha * (1 - flee * 0.5)
+    ctx.strokeStyle = i % 2 ? '#2f9e5b' : '#56c26b'
+    for (const [dx, k] of [
+      [0, 1],
+      [7, 0.75],
+      [-6, 0.6],
+    ]) {
+      ctx.lineWidth = 5 * k
+      ctx.beginPath()
+      ctx.moveTo(x + dx, base)
+      ctx.bezierCurveTo(x + dx - 10, base - h * k * 0.4, x + dx + sway + 10, base - h * k * 0.7, x + dx + sway * 1.4, base - h * k)
+      ctx.stroke()
+    }
+  }
+  // fish (poissons): swim across, dart off-screen when the surfer's wave comes
+  for (const f of FISH) {
+    const span = W + 80
+    let x = ((f.off + t * f.speed) % span) - 40
+    if (f.dir < 0) x = W - x
+    x += f.dir * flee * flee * W * 1.6
+    const y = f.y * shoreY + Math.sin(t * 2 + f.off) * 6
+    ctx.globalAlpha = alpha
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(f.dir, 1)
+    const s = f.size
+    const wag = Math.sin(t * 9 + f.off) * 0.35
+    // tail
+    ctx.fillStyle = f.fin
+    ctx.beginPath()
+    ctx.moveTo(-s * 0.8, 0)
+    ctx.lineTo(-s * 1.6, -s * 0.6 + wag * s)
+    ctx.lineTo(-s * 1.6, s * 0.6 + wag * s)
+    ctx.closePath()
+    ctx.fill()
+    // body
+    ctx.fillStyle = f.body
+    ctx.beginPath()
+    ctx.ellipse(0, 0, s, s * 0.55, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // eye
+    ctx.fillStyle = '#0b2545'
+    ctx.beginPath()
+    ctx.arc(s * 0.5, -s * 0.12, s * 0.12, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
 }
 
 // --- Wave-wash transition ----------------------------------------------------------------

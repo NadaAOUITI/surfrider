@@ -96,6 +96,10 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   « ? », non graphique). Gravité 2/3 : +1/+2 coups (fissures).
 - **Mécaniques** : angle selon le point d’impact sur la planche, houle (la planche ondule, désactivable),
   bonus Wax / Houle (2ᵉ balle) / Bouée (vie), 3 vies, combo ×8, record par spot.
+- **Vagues courtes** (démo rapide) : 20 déchets max pour la 1ʳᵉ vague, 16 pour les suivantes.
+- **L’eau se nettoie** : eau trouble brun-olive et sable terne au départ → turquoise limpide et sable doré
+  à mesure que la vague avance ; au-delà de 75 %, algues et poissons apparaissent sous la surface (ils
+  fuient quand la vague du surfeur passe).
 - **3 vagues** : Marée calme (le spot choisi) → Courant fort → Marée noire (les spots voisins les plus
   proches, toujours de vrais signalements ; sinon « Les déchets reviennent ! »). Vitesse de base selon
   l’écran, +1 % par touche et +0,3 %/s (plafond ×1,85), un peu de répit après une vie perdue ou une
@@ -103,7 +107,12 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   Score multiplié par le numéro de vague. Une vague est gagnée à 85 % de pollution nettoyée : un surfeur
   souriant passe sur une grosse vague qui emporte le reste (son de vague synthétisé), puis le joueur
   choisit « Vague suivante » ou « Terminer ».
-- **Record et classement** : record en direct dans la barre du haut ; en fin de partie, top 4 des parties
+- **Cœurs et bonus** : 3 cœurs (le cœur perdu se brise) ; 1 déchet sur 5 lâche une bulle bonus :
+  🫧 Multi-Écume (3 balles), 🛹 Longboard (planche +45 % pendant 10 s), ❤️ Cœur (max 3).
+- **Lien jeu ↔ appli** : une vague gagnée marque son spot dans `localStorage` (`ecume_cleaned_spots`) ;
+  la liste des spots et la page du spot affichent alors « 🟢 Spot assaini via le jeu « Nettoie le spot » »
+  (progression du jeu, pas la qualité réelle de l’eau).
+- **Record et classement** : bouton 🏆 dans la barre du jeu (met en pause) et sur l’écran d’accueil ; record en direct dans la barre du haut ; en fin de partie, top 4 des parties
   jouées sur ce téléphone avec des pseudos anonymes (« Surfeur #402 », « Gardien La Piste »…), stocké en
   local, aucun nom demandé.
 - **Visuel** : vue d’en haut d’un vrai spot (houle qui roule vers la plage, écume qui monte et descend

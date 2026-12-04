@@ -121,7 +121,7 @@ export function buildLevel(
       .map((r) => ({ r, d: distanceM({ lat: where.lat, lng: where.lng }, { lat: r.spot_lat, lng: r.spot_lng }) }))
       .sort((a, b) => a.d - b.d || newestFirst(a.r, b.r))
       .map((x) => x.r)
-    const extra = others.slice(0, Math.max(0, REGION_TARGET - picked.length))
+    const extra = others.slice(0, Math.max(0, Math.min(REGION_TARGET, maxBricks) - picked.length))
     if (extra.length) {
       picked = [...picked, ...extra]
       kind = 'region'
@@ -157,8 +157,9 @@ export const WAVES: WaveConfig[] = [
   { name: 'Marée noire', speed: 1.25, drift: 5 },
 ]
 
-/** Waves 2 and 3 stay short so a full run fits in a few minutes. */
-export const NEXT_WAVE_BRICKS = 36
+/** Short waves: quick to try, to test and to demo (a full run fits in ~3 minutes). */
+export const FIRST_WAVE_BRICKS = 20
+export const NEXT_WAVE_BRICKS = 16
 
 /**
  * Wave 1 = the chosen spot. Waves 2 and 3 = the nearest OTHER spots with
@@ -170,8 +171,10 @@ export function buildCampaign(
   spotId: string | null,
   spot?: { name: string; lat: number; lng: number } | null,
 ): Level[] {
-  const first = buildLevel(reports, spotId, spot)
-  if (first.kind === 'sample') return [first, sampleLevel(1), sampleLevel(2)].map(withWave)
+  const first = buildLevel(reports, spotId, spot, FIRST_WAVE_BRICKS)
+  if (first.kind === 'sample') {
+    return [sampleLevel(0, FIRST_WAVE_BRICKS), sampleLevel(1, NEXT_WAVE_BRICKS), sampleLevel(2, NEXT_WAVE_BRICKS)].map(withWave)
+  }
 
   const used = new Set(first.bricks.map((b) => b.source.spot_id))
   const waves: Level[] = [first]
@@ -235,7 +238,7 @@ export function layout(reports: Report[]): { bricks: Brick[]; cols: number; rows
 }
 
 /** Built-in level when there is no data at all. */
-export function sampleLevel(variant = 0): Level {
+export function sampleLevel(variant = 0, maxBricks = MAX_BRICKS): Level {
   const v = variant as 0 | 1 | 2
   const types: [PollutionType, Severity, number][] = [
     ['dechets', 1, 8 - 2 * v],
@@ -263,13 +266,16 @@ export function sampleLevel(variant = 0): Level {
       day = (day % 28) + 1
     }
   }
+  // too many: keep evenly spaced ones so every type stays in the wall
+  const step = reports.length / Math.min(maxBricks, reports.length)
+  const kept = [...Array(Math.min(maxBricks, reports.length))].map((_, i) => reports[Math.floor(i * step)])
   return {
     kind: 'sample',
     spot_id: null,
     spot_name: 'Spot d’exemple',
     lat: null,
     lng: null,
-    ...layout(reports),
+    ...layout(kept),
     reports: 0,
     surfers: 0,
   }

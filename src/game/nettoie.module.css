@@ -130,7 +130,47 @@
 
 .lives {
   display: flex;
-  gap: 3px;
+  gap: 1px;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.heart {
+  display: inline-block;
+}
+
+/* a missed ball: the heart cracks, jumps and fades to a grey ghost */
+.lost {
+  opacity: 0.22;
+  filter: grayscale(1);
+  animation: heartBreak 0.7s ease-out;
+}
+
+@keyframes heartBreak {
+  0% {
+    opacity: 1;
+    filter: none;
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.5) rotate(-12deg);
+  }
+  50% {
+    opacity: 1;
+    filter: none;
+    transform: scale(1.2) rotate(14deg) translateY(-3px);
+  }
+  100% {
+    opacity: 0.22;
+    filter: grayscale(1);
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lost {
+    animation: none;
+  }
 }
 
 .hudPct {
@@ -190,6 +230,8 @@
 
 .progress {
   display: block;
+  align-self: flex-end;
+  width: min(90px, 100%);
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
@@ -212,7 +254,7 @@
 }
 .hudButtons {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 
 .iconButton {
@@ -220,8 +262,8 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border: 2px solid rgba(255, 255, 255, 0.5);
   border-radius: 50%;
   background: transparent;
@@ -557,4 +599,67 @@
 .board .me {
   background: var(--sun) !important;
   font-weight: 800;
+}
+/* --- Mode Tempête: featured mode card (start) and button (end) ---------------------- */
+
+.stormCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 2px solid #4a5a78;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255, 200, 87, 0.25), transparent 40%),
+    linear-gradient(135deg, #1b2236 0%, #2c3550 55%, #3d3a5c 100%);
+  color: var(--white);
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(11, 37, 69, 0.35);
+}
+
+.stormCard b {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.stormCard > span:last-child {
+  color: #c9d3ea;
+  font-size: 0.9rem;
+}
+
+.stormCard:hover,
+.stormCard:focus-visible {
+  border-color: var(--sun);
+}
+
+.stormBadge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.stormButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-btn);
+  padding: 10px 20px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #1b2236, #3d3a5c);
+  color: var(--white);
+  font-weight: 800;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+
+.boardSub {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
 }

@@ -2,23 +2,28 @@
 
 import g from './nettoie.module.css'
 
-/** A tiny surfboard (one per life). */
-export function BoardIcon() {
+/**
+ * One heart per life. Slots stay in the DOM: a lost heart switches to the
+ * `lost` class, whose animation makes it crack and fade out.
+ */
+export function Hearts({ lives, max = 3 }: { lives: number; max?: number }) {
+  const slots = Math.max(max, lives)
   return (
-    <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true" focusable="false">
-      <path d="M3 1h15q7 0 8 4-1 4-8 4H3Q0 9 0 5t3-4z" fill="#ff6b4a" stroke="#f4fbfa" strokeWidth="1.2" />
-      <path d="M3 5h19" stroke="#f4fbfa" strokeWidth="1" />
-    </svg>
+    <span className={g.lives} aria-label={`${lives} cœur${lives > 1 ? 's' : ''}`} role="img">
+      {Array.from({ length: slots }, (_, i) => (
+        <span key={i} className={i < lives ? g.heart : `${g.heart} ${g.lost}`} aria-hidden="true">
+          ❤️
+        </span>
+      ))}
+    </span>
   )
 }
 
-export function Hearts({ lives }: { lives: number }) {
+export function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
   return (
-    <span className={g.lives} aria-label={`${lives} vie${lives > 1 ? 's' : ''}`} role="img">
-      {Array.from({ length: Math.max(0, lives) }, (_, i) => (
-        <BoardIcon key={i} />
-      ))}
-    </span>
+    <button type="button" className={g.iconButton} onClick={onClick} aria-label={label}>
+      <span aria-hidden="true">{children}</span>
+    </button>
   )
 }
 
