@@ -40,8 +40,10 @@ export function drawStormSea(ctx: CanvasRenderingContext2D, W: number, H: number
   // water body: dark stormy teal, translucent so sunken slabs show through, tinted blue
   const swash = Math.sin(tt * 1.3) * 8
   const g = ctx.createLinearGradient(0, waterY, 0, H)
-  g.addColorStop(0, 'rgba(32,78,104,0.78)')
-  g.addColorStop(1, 'rgba(14,40,64,0.9)')
+  // translucent: the drowned page stays visible under the surface
+  g.addColorStop(0, 'rgba(28,92,118,0.62)')
+  g.addColorStop(0.35, 'rgba(18,62,96,0.74)')
+  g.addColorStop(1, 'rgba(10,34,60,0.88)')
   ctx.fillStyle = g
   ctx.beginPath()
   wave(ctx, W, waterY, 7, 150, tt * 2.2)
@@ -59,10 +61,15 @@ export function drawStormSea(ctx: CanvasRenderingContext2D, W: number, H: number
     wave(ctx, W, y, 4, 90 + i * 20, tt * (1.5 + i * 0.3) + i)
     ctx.stroke()
   }
-  // white caps on the surface
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
-  ctx.lineWidth = 3
-  ctx.setLineDash([22, 14])
+  // thick seafoam crest: a soft white band, then the bright broken caps
+  ctx.strokeStyle = 'rgba(235,250,255,0.45)'
+  ctx.lineWidth = 12
+  ctx.beginPath()
+  wave(ctx, W, waterY + 3, 7, 150, tt * 2.2)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'
+  ctx.lineWidth = 5
+  ctx.setLineDash([26, 12])
   ctx.lineDashOffset = -tt * 40
   ctx.beginPath()
   wave(ctx, W, waterY, 7, 150, tt * 2.2)
@@ -100,12 +107,15 @@ export function drawQuartet(
   calm: boolean,
   speech: boolean,
   boost: number,
+  scale = 1,
+  W = 0,
 ) {
   const tt = calm ? 0 : t
-  const y = waterY - 4 + Math.sin(tt * 2.2) * 4
+  const y = waterY - 4 * scale + Math.sin(tt * 2.2) * 4
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(Math.sin(tt * 1.7) * 0.06)
+  ctx.scale(scale, scale)
   // raft: planks + ropes
   ctx.fillStyle = '#8b5a2b'
   ctx.strokeStyle = '#4a2e12'
@@ -156,27 +166,53 @@ export function drawQuartet(
     ctx.fillText(i % 2 ? '♫' : '♪', -30 + ((i * 29) % 70) + Math.sin(k * 6 + i) * 6, -34 - k * 60)
   }
   ctx.globalAlpha = 1
-  if (speech) {
-    const text = 'Ce fut un honneur de coder avec vous.'
-    ctx.font = '700 11px Inter, system-ui, sans-serif'
-    const w = ctx.measureText(text).width + 16
-    const bx = -40
-    const by = -78
-    ctx.fillStyle = 'rgba(255,255,255,0.95)'
-    ctx.strokeStyle = '#0b2545'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.roundRect(bx, by - 12, w, 24, 10)
-    ctx.fill()
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(bx + 14, by + 12)
-    ctx.lineTo(bx + 10, by + 22)
-    ctx.lineTo(bx + 24, by + 12)
-    ctx.fill()
-    ctx.fillStyle = '#0b2545'
-    ctx.textAlign = 'left'
-    ctx.fillText(text, bx + 8, by + 1)
+  ctx.restore()
+  if (speech) drawSpeech(ctx, x - 40 * scale, y - 46 * scale, W || x * 4)
+}
+
+/** Comic speech bubble, unscaled so the text stays crisp; wraps to the screen width. */
+function drawSpeech(ctx: CanvasRenderingContext2D, x: number, tipY: number, W: number) {
+  const text = 'Messieurs, ce fut un honneur de coder avec vous.'
+  ctx.save()
+  ctx.font = '800 14px Inter, system-ui, sans-serif'
+  const maxW = Math.min(320, W - 24)
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    const next = line ? line + ' ' + word : word
+    if (ctx.measureText(next).width > maxW - 24 && line) {
+      lines.push(line)
+      line = word
+    } else line = next
   }
+  lines.push(line)
+  const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24
+  const h = lines.length * 18 + 14
+  const bx = Math.max(12, Math.min(W - w - 12, x))
+  const by = tipY - 12 - h
+  ctx.fillStyle = '#ffffff'
+  ctx.strokeStyle = '#0b2545'
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.roundRect(bx, by, w, h, 12)
+  ctx.fill()
+  ctx.stroke()
+  // tail toward the musicians
+  const tx = Math.max(bx + 16, Math.min(bx + w - 30, x + 30))
+  ctx.beginPath()
+  ctx.moveTo(tx, by + h - 1)
+  ctx.lineTo(tx - 4, tipY)
+  ctx.lineTo(tx + 14, by + h - 1)
+  ctx.closePath()
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(tx, by + h)
+  ctx.lineTo(tx - 4, tipY)
+  ctx.lineTo(tx + 14, by + h)
+  ctx.stroke()
+  ctx.fillStyle = '#0b2545'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  lines.forEach((l, i) => ctx.fillText(l, bx + 12, by + 7 + 9 + i * 18))
   ctx.restore()
 }

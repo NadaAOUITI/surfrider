@@ -106,6 +106,29 @@ export function drawOcean(
     ctx.fillRect(0, 0, W, shoreY)
   }
 
+  // 2.5D: sunlit haze toward the horizon (top) and the sun's reflection column
+  const haze = ctx.createLinearGradient(0, 0, 0, shoreY * 0.32)
+  haze.addColorStop(0, `rgba(255,226,170,${0.28 + 0.12 * clean})`)
+  haze.addColorStop(1, 'rgba(255,226,170,0)')
+  ctx.fillStyle = haze
+  ctx.fillRect(0, 0, W, shoreY * 0.32)
+  const sunX = W * 0.72
+  const sun = ctx.createRadialGradient(sunX, 0, 4, sunX, 0, W * 0.45)
+  sun.addColorStop(0, `rgba(255,240,200,${0.35 + 0.2 * clean})`)
+  sun.addColorStop(1, 'rgba(255,240,200,0)')
+  ctx.fillStyle = sun
+  ctx.fillRect(0, 0, W, shoreY * 0.6)
+  // glitter path under the sun, narrow far away, wider toward the viewer
+  for (let i = 0; i < 26; i++) {
+    const v = ((i * 0.618 + tt * 0.05) % 1) ** 1.5
+    const y = v * shoreY * 0.7
+    const spread = 6 + v * 60
+    const x = sunX + Math.sin(i * 12.9 + tt * 1.7) * spread
+    const a = 0.25 + 0.35 * Math.max(0, Math.sin(tt * 3 + i))
+    ctx.fillStyle = `rgba(255,250,230,${a * (1 - v) * (0.5 + 0.5 * clean)})`
+    ctx.fillRect(x - (2 + v * 6) / 2, y, 2 + v * 6, 1.5)
+  }
+
   // 2. sunlight caustics: a moving net of thin bright lines (two crossing layers)
   ctx.lineCap = 'round'
   for (let layer = 0; layer < 2; layer++) {
@@ -140,9 +163,14 @@ export function drawOcean(
   }
 
   // 3. swells: translucent bands with a lit face, a dark trough and foam near the shore
-  const spacing = Math.max(80, shoreY / 5.5)
-  const offset = (tt * 20) % spacing
-  for (let y = -spacing + offset; y < shoreY - 6; y += spacing) {
+  const SWELLS = 7
+  const roll = (tt * 0.035) % (1 / SWELLS)
+  for (let i = -1; i < SWELLS; i++) {
+    // perspective: even steps in depth, squeezed near the horizon (top)
+    const u = i / SWELLS + roll
+    if (u < 0) continue
+    const y = shoreY * u ** 1.45
+    if (y >= shoreY - 6) continue
     const k = Math.max(0, Math.min(1, y / shoreY)) // 0 far → 1 near shore
     const amp = 4 + 6 * k
     const phase = tt * 0.7 + y * 0.015
@@ -174,6 +202,21 @@ export function drawOcean(
     wavePath(ctx, W, y, amp, len, phase)
     ctx.stroke()
     ctx.setLineDash([])
+    // specular glints where the sun catches the crest (near swells only)
+    if (k > 0.3) {
+      ctx.strokeStyle = `rgba(255,255,240,${0.5 * k})`
+      ctx.lineWidth = 1.2 + k
+      ctx.lineCap = 'round'
+      for (let s = 0; s < 4; s++) {
+        const gx = (((s * 0.27 + 0.11 + i * 0.13) % 1) * W + tt * 12 * (s % 2 ? 1 : -1) + W) % W
+        const gy = y + Math.sin((gx / len) * Math.PI * 2 + phase) * amp - 1.5
+        ctx.beginPath()
+        ctx.moveTo(gx - 6 - 6 * k, gy)
+        ctx.lineTo(gx + 6 + 6 * k, gy)
+        ctx.stroke()
+      }
+      ctx.lineCap = 'butt'
+    }
   }
 
   // 4. beach: wet sand at the edge, dry sand further up
@@ -200,6 +243,17 @@ export function drawOcean(
   ctx.lineTo(W, shoreY - 12)
   ctx.closePath()
   ctx.fill()
+  // mirror-like wet sand just below the waterline: sky sheen + the sun's reflection
+  const mirror = ctx.createLinearGradient(0, line, 0, line + 26)
+  mirror.addColorStop(0, 'rgba(225,245,255,0.42)')
+  mirror.addColorStop(1, 'rgba(225,245,255,0)')
+  ctx.fillStyle = mirror
+  ctx.fillRect(0, line, W, 26)
+  const sunR = ctx.createRadialGradient(W * 0.72, line + 6, 0, W * 0.72, line + 6, W * 0.22)
+  sunR.addColorStop(0, 'rgba(255,248,215,0.55)')
+  sunR.addColorStop(1, 'rgba(255,248,215,0)')
+  ctx.fillStyle = sunR
+  ctx.fillRect(W * 0.5, line, W * 0.44, 22)
 
   // 5. shallow water sliding up the sand, translucent so the sand shows through
   const shallow = ctx.createLinearGradient(0, shoreY - 40, 0, line + 6)
@@ -496,6 +550,14 @@ function drawBottle(ctx: CanvasRenderingContext2D, r: Rect, id: number) {
   ctx.closePath()
   ctx.fillStyle = c.body
   ctx.fill()
+  // cylinder lighting: dark under-side, bright band near the top, darker top edge
+  const cyl = ctx.createLinearGradient(0, y0, 0, y0 + h)
+  cyl.addColorStop(0, 'rgba(11,37,69,0.18)')
+  cyl.addColorStop(0.22, 'rgba(255,255,255,0.45)')
+  cyl.addColorStop(0.5, 'rgba(255,255,255,0)')
+  cyl.addColorStop(1, 'rgba(11,37,69,0.38)')
+  ctx.fillStyle = cyl
+  ctx.fill()
   ctx.lineWidth = 1.5
   ctx.strokeStyle = 'rgba(11,37,69,0.65)'
   ctx.stroke()
@@ -515,13 +577,18 @@ function drawBottle(ctx: CanvasRenderingContext2D, r: Rect, id: number) {
   ctx.beginPath()
   ctx.roundRect(neckEnd, y0 + h * 0.22, r.w * 0.09, h * 0.56, 2)
   ctx.fill()
-  // shine
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)'
+  // crisp specular: a long glint + a hot spot
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
   ctx.lineWidth = 2
+  ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.moveTo(x0 + h * 0.4, y0 + h * 0.25)
-  ctx.lineTo(bodyEnd - 2, y0 + h * 0.25)
+  ctx.moveTo(x0 + h * 0.4, y0 + h * 0.24)
+  ctx.lineTo(bodyEnd - 2, y0 + h * 0.24)
   ctx.stroke()
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.ellipse(x0 + h * 0.55, y0 + h * 0.24, 3, 1.6, 0, 0, Math.PI * 2)
+  ctx.fill()
 }
 
 function drawOil(ctx: CanvasRenderingContext2D, r: Rect, id: number, t: number) {
@@ -542,9 +609,17 @@ function drawOil(ctx: CanvasRenderingContext2D, r: Rect, id: number, t: number) 
   ctx.lineWidth = 1.5
   ctx.strokeStyle = 'rgba(255,200,87,0.5)'
   ctx.stroke()
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'
+  // glossy dome: radial light from the top-left + sharp specular
+  blob(ctx, cx, cy, r.w * 0.47, r.h * 0.45, id, 5)
+  const gloss = ctx.createRadialGradient(cx - r.w * 0.2, cy - r.h * 0.2, 1, cx, cy, r.w * 0.5)
+  gloss.addColorStop(0, 'rgba(255,255,255,0.35)')
+  gloss.addColorStop(0.4, 'rgba(255,255,255,0.06)')
+  gloss.addColorStop(1, 'rgba(0,0,0,0.25)')
+  ctx.fillStyle = gloss
+  ctx.fill()
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'
   ctx.beginPath()
-  ctx.ellipse(cx - r.w * 0.18, cy - r.h * 0.15, r.w * 0.08, r.h * 0.07, -0.3, 0, Math.PI * 2)
+  ctx.ellipse(cx - r.w * 0.18, cy - r.h * 0.15, r.w * 0.07, r.h * 0.05, -0.3, 0, Math.PI * 2)
   ctx.fill()
 }
 
@@ -556,7 +631,11 @@ function drawFoam(ctx: CanvasRenderingContext2D, r: Rect, id: number) {
     const rad = r.h * (0.16 + 0.14 * rnd(id, i + 20))
     ctx.beginPath()
     ctx.arc(x, y, rad, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(244,251,250,0.95)'
+    const sphere = ctx.createRadialGradient(x - rad * 0.4, y - rad * 0.4, rad * 0.1, x, y, rad)
+    sphere.addColorStop(0, '#ffffff')
+    sphere.addColorStop(0.7, 'rgba(232,246,248,0.95)')
+    sphere.addColorStop(1, 'rgba(150,200,215,0.95)')
+    ctx.fillStyle = sphere
     ctx.fill()
     ctx.strokeStyle = 'rgba(120,170,190,0.7)'
     ctx.lineWidth = 1.2
@@ -687,18 +766,25 @@ export function drawPollution(
   t: number,
   flash: number,
   calm: boolean,
+  /** 0 = far (top, near the horizon) → 1 = near the beach: 2.5D scale. */
+  depth = 1,
 ) {
   const bob = calm ? 0 : Math.sin(t * 2 + b.id * 1.7) * 1.6
   const tilt = calm ? 0 : Math.sin(t * 1.3 + b.id) * 0.04 + (rnd(b.id, 5) - 0.5) * 0.12
   const r = { x: -rect.w / 2, y: -rect.h / 2, w: rect.w, h: rect.h }
   ctx.save()
   ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2 + bob)
-  ctx.rotate(b.type === 'dechets' ? tilt : tilt * 0.3)
-  // soft shadow on the water
-  ctx.fillStyle = 'rgba(0,20,30,0.22)'
+  const scale = 0.8 + 0.2 * Math.max(0, Math.min(1, depth))
+  ctx.scale(scale, scale)
+  // soft shadow cast on the water, offset away from the sun: the piece floats above
+  const sh = ctx.createRadialGradient(6, r.h * 0.5, 1, 6, r.h * 0.5, r.w * 0.5)
+  sh.addColorStop(0, 'rgba(0,20,30,0.32)')
+  sh.addColorStop(1, 'rgba(0,20,30,0)')
+  ctx.fillStyle = sh
   ctx.beginPath()
-  ctx.ellipse(2, r.h * 0.42, r.w * 0.42, r.h * 0.16, 0, 0, Math.PI * 2)
+  ctx.ellipse(6, r.h * 0.5, r.w * 0.5, r.h * 0.24, 0, 0, Math.PI * 2)
   ctx.fill()
+  ctx.rotate(b.type === 'dechets' ? tilt : tilt * 0.3)
   switch (b.type) {
     case 'dechets':
       drawBottle(ctx, r, b.id)
@@ -809,19 +895,33 @@ export function drawFoamBall(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.beginPath()
   ctx.arc(x, y, r * 2.6, 0, Math.PI * 2)
   ctx.fill()
+  // shaded sphere: light from the top-left, darker toward the bottom-right
+  const sphere = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r)
+  if (slow) {
+    sphere.addColorStop(0, '#6b6585')
+    sphere.addColorStop(1, '#1a1826')
+  } else {
+    sphere.addColorStop(0, '#ffffff')
+    sphere.addColorStop(0.55, '#e3faf4')
+    sphere.addColorStop(1, '#7fcfc0')
+  }
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
-  ctx.fillStyle = slow ? '#2d2a3e' : '#ffffff'
+  ctx.fillStyle = sphere
   ctx.fill()
   ctx.lineWidth = 2
   ctx.strokeStyle = slow ? '#ffc857' : '#13c4a3'
   ctx.stroke()
-  if (!slow) {
-    ctx.fillStyle = '#bff3e6'
-    ctx.beginPath()
-    ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, Math.PI * 2)
-    ctx.fill()
-  }
+  // specular hot spot + bounce light on the lower rim
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'
+  ctx.beginPath()
+  ctx.ellipse(x - r * 0.35, y - r * 0.42, r * 0.28, r * 0.18, -0.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = slow ? 'rgba(255,200,87,0.5)' : 'rgba(255,255,255,0.6)'
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.arc(x, y, r * 0.78, Math.PI * 0.15, Math.PI * 0.75)
+  ctx.stroke()
 }
 
 /**
@@ -860,6 +960,364 @@ export function drawLifeRing(ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.beginPath()
     ctx.arc(x, y, r * 0.72, a0, a0 + Math.PI / 4 + 0.02)
     ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// --- Rider, turtle, currents (main game) ---------------------------------------------------
+
+/**
+ * A surfer standing on the board, seen from behind and above (2.5D): leans
+ * with the board's movement, crouches on smashes, arms up during a cutback.
+ * Drawn shaded (light from the top-left) with a soft shadow on the water.
+ */
+export function drawRider(ctx: CanvasRenderingContext2D, x: number, y: number, lean: number, crouch: number, cutback: number) {
+  const s = 1 - 0.22 * crouch // crouch squashes the body
+  ctx.save()
+  ctx.translate(x, y)
+  // shadow on the water
+  ctx.fillStyle = 'rgba(0,25,40,0.25)'
+  ctx.beginPath()
+  ctx.ellipse(10, 10, 16, 5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.rotate(lean)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  const hipY = -14 * s
+  const shoulderY = -30 * s
+  // legs (wetsuit), knees bent outward when crouching
+  ctx.strokeStyle = '#13293f'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.moveTo(-8, 0)
+  ctx.lineTo(-7 - 3 * crouch, hipY * 0.5)
+  ctx.lineTo(-3, hipY)
+  ctx.moveTo(8, 0)
+  ctx.lineTo(7 + 3 * crouch, hipY * 0.5)
+  ctx.lineTo(3, hipY)
+  ctx.stroke()
+  // torso: shaded wetsuit with a coral stripe
+  const torso = ctx.createLinearGradient(-7, 0, 7, 0)
+  torso.addColorStop(0, '#2f5d85')
+  torso.addColorStop(1, '#0f2238')
+  ctx.fillStyle = torso
+  ctx.beginPath()
+  ctx.roundRect(-7, shoulderY, 14, hipY - shoulderY + 2, 5)
+  ctx.fill()
+  ctx.fillStyle = '#ff6b4a'
+  ctx.fillRect(-7, shoulderY + 6 * s, 14, 3)
+  // arms: out for balance, up in a cutback
+  const armUp = cutback * 14
+  ctx.strokeStyle = '#d99a6c'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.moveTo(-6, shoulderY + 3)
+  ctx.lineTo(-17, shoulderY + 8 - armUp)
+  ctx.lineTo(-24, shoulderY + 6 - armUp * 1.4)
+  ctx.moveTo(6, shoulderY + 3)
+  ctx.lineTo(17, shoulderY + 8 - armUp)
+  ctx.lineTo(24, shoulderY + 6 - armUp * 1.4)
+  ctx.stroke()
+  // head: shaded sphere + hair
+  const hy = shoulderY - 7
+  const head = ctx.createRadialGradient(-2, hy - 2, 1, 0, hy, 6.5)
+  head.addColorStop(0, '#f2c39b')
+  head.addColorStop(1, '#b97a4f')
+  ctx.fillStyle = head
+  ctx.beginPath()
+  ctx.arc(0, hy, 6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#ffc857'
+  ctx.beginPath()
+  ctx.arc(0, hy - 1.5, 6.2, Math.PI * 1.05, Math.PI * 1.95)
+  ctx.fill()
+  ctx.restore()
+}
+
+/** Sea turtle seen from above; `netted`: wrapped in a fishing net with knots. */
+export function drawTurtle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  heading: number,
+  t: number,
+  netted: boolean,
+  hitsLeft = 0,
+) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(heading)
+  const s = size
+  const paddle = netted ? Math.sin(t * 10) * 0.15 : Math.sin(t * 9) * 0.5
+  // shadow
+  ctx.fillStyle = 'rgba(0,25,40,0.25)'
+  ctx.beginPath()
+  ctx.ellipse(5, 6, s * 0.62, s * 0.45, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // flippers
+  ctx.fillStyle = '#5d9c59'
+  for (const [fx, fy, sign] of [
+    [s * 0.25, -s * 0.36, -1],
+    [s * 0.25, s * 0.36, 1],
+    [-s * 0.32, -s * 0.28, -1],
+    [-s * 0.32, s * 0.28, 1],
+  ]) {
+    ctx.save()
+    ctx.translate(fx, fy)
+    ctx.rotate(sign * (0.5 + paddle))
+    ctx.beginPath()
+    ctx.ellipse(0, sign * s * 0.12, s * 0.12, s * 0.24, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  // head
+  ctx.fillStyle = '#6fae63'
+  ctx.beginPath()
+  ctx.ellipse(s * 0.58, 0, s * 0.16, s * 0.12, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#0b2545'
+  ctx.beginPath()
+  ctx.arc(s * 0.64, -s * 0.05, 1.6, 0, Math.PI * 2)
+  ctx.arc(s * 0.64, s * 0.05, 1.6, 0, Math.PI * 2)
+  ctx.fill()
+  // shell: glossy dome with plates
+  const shell = ctx.createRadialGradient(-s * 0.1, -s * 0.12, 2, 0, 0, s * 0.5)
+  shell.addColorStop(0, '#a8c96a')
+  shell.addColorStop(0.6, '#5b8a3c')
+  shell.addColorStop(1, '#35552a')
+  ctx.fillStyle = shell
+  ctx.beginPath()
+  ctx.ellipse(0, 0, s * 0.45, s * 0.34, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(30,50,20,0.6)'
+  ctx.lineWidth = 1.2
+  for (const [px, py] of [
+    [0, 0],
+    [-s * 0.2, -s * 0.15],
+    [-s * 0.2, s * 0.15],
+    [s * 0.18, -s * 0.14],
+    [s * 0.18, s * 0.14],
+  ]) {
+    ctx.beginPath()
+    for (let i = 0; i <= 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      const r = s * 0.09
+      if (i) ctx.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r)
+      else ctx.moveTo(px + r, py)
+    }
+    ctx.stroke()
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'
+  ctx.beginPath()
+  ctx.ellipse(-s * 0.12, -s * 0.14, s * 0.12, s * 0.05, -0.4, 0, Math.PI * 2)
+  ctx.fill()
+  if (netted) {
+    // fishing net: diagonal mesh + knots, clipped to a rounded bag
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(-s * 0.62, -s * 0.5, s * 1.36, s, s * 0.3)
+    ctx.clip()
+    ctx.strokeStyle = hitsLeft > 1 ? '#e8dfc4' : '#c9b98f'
+    ctx.lineWidth = 1.4
+    for (let d = -s * 1.5; d < s * 1.5; d += s * 0.18) {
+      ctx.beginPath()
+      ctx.moveTo(d - s, -s)
+      ctx.lineTo(d + s, s)
+      ctx.moveTo(d + s, -s)
+      ctx.lineTo(d - s, s)
+      ctx.stroke()
+    }
+    ctx.restore()
+    ctx.strokeStyle = '#8b7a52'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(-s * 0.62, -s * 0.5, s * 1.36, s, s * 0.3)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+/** A mid-water current band: soft streaks drifting in its direction. */
+export function drawCurrent(ctx: CanvasRenderingContext2D, W: number, y: number, h: number, dir: number, t: number, strength: number) {
+  ctx.save()
+  ctx.strokeStyle = `rgba(220,250,255,${0.1 + 0.12 * strength})`
+  ctx.lineWidth = 1.6
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 9; i++) {
+    const len = 26 + (i % 3) * 12
+    const x = ((i * 97 + dir * t * (50 + 40 * strength)) % (W + 80) + W + 80) % (W + 80) - 40
+    const yy = y - h / 2 + ((i * 37) % Math.max(1, h))
+    ctx.beginPath()
+    ctx.moveTo(x, yy)
+    ctx.quadraticCurveTo(x + (dir * len) / 2, yy - 3, x + dir * len, yy)
+    ctx.stroke()
+    // little arrow head showing the direction
+    ctx.beginPath()
+    ctx.moveTo(x + dir * len, yy)
+    ctx.lineTo(x + dir * (len - 5), yy - 3)
+    ctx.moveTo(x + dir * len, yy)
+    ctx.lineTo(x + dir * (len - 5), yy + 3)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+// --- More sea life: jellyfish (obstacle), dolphin and crab (decor), lifeline ----------------
+
+/** Translucent jellyfish seen from above-side: glowing bell + trailing tentacles. */
+export function drawJelly(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  const pulse = 1 + 0.12 * Math.sin(t * 3)
+  ctx.save()
+  ctx.translate(x, y)
+  // shadow on the water
+  ctx.fillStyle = 'rgba(0,25,40,0.18)'
+  ctx.beginPath()
+  ctx.ellipse(6, 14, 14, 5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // tentacles
+  ctx.strokeStyle = 'rgba(255,170,215,0.7)'
+  ctx.lineWidth = 1.6
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath()
+    ctx.moveTo(i * 4.5, 4)
+    for (let k = 1; k <= 6; k++) ctx.lineTo(i * 4.5 + Math.sin(t * 4 + k + i) * 3, 4 + k * 4)
+    ctx.stroke()
+  }
+  // bell: glossy dome
+  const bell = ctx.createRadialGradient(-4, -6, 1, 0, -2, 16 * pulse)
+  bell.addColorStop(0, 'rgba(255,255,255,0.95)')
+  bell.addColorStop(0.45, 'rgba(255,160,210,0.75)')
+  bell.addColorStop(1, 'rgba(200,90,170,0.45)')
+  ctx.fillStyle = bell
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 15 * pulse, 12 / pulse, 0, Math.PI, 0)
+  ctx.quadraticCurveTo(0, 8, -15 * pulse, 0)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'
+  ctx.lineWidth = 1.2
+  ctx.stroke()
+  ctx.restore()
+}
+
+/** Dolphin leaping out of the water (k: 0 → 1 over the jump), with splashes at both ends. */
+export function drawDolphin(ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, angle: number, s: number, k: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(angle)
+  ctx.scale(dir * s, s)
+  const body = ctx.createLinearGradient(0, -12, 0, 10)
+  body.addColorStop(0, '#5f7f99')
+  body.addColorStop(0.55, '#3d5a73')
+  body.addColorStop(0.6, '#c9d6df')
+  body.addColorStop(1, '#e6eef3')
+  ctx.fillStyle = body
+  ctx.beginPath()
+  ctx.moveTo(30, 0) // beak
+  ctx.quadraticCurveTo(22, -10, 0, -10)
+  ctx.quadraticCurveTo(-22, -9, -30, -2)
+  ctx.lineTo(-40, -10) // tail flukes
+  ctx.lineTo(-36, 0)
+  ctx.lineTo(-40, 10)
+  ctx.lineTo(-30, 2)
+  ctx.quadraticCurveTo(-10, 9, 14, 6)
+  ctx.quadraticCurveTo(26, 4, 30, 0)
+  ctx.fill()
+  // dorsal fin + flipper
+  ctx.fillStyle = '#3d5a73'
+  ctx.beginPath()
+  ctx.moveTo(2, -9)
+  ctx.quadraticCurveTo(-4, -22, -10, -20)
+  ctx.quadraticCurveTo(-6, -14, -8, -9)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(8, 4)
+  ctx.quadraticCurveTo(2, 14, -2, 13)
+  ctx.lineTo(2, 4)
+  ctx.fill()
+  // eye + shine
+  ctx.fillStyle = '#0b2545'
+  ctx.beginPath()
+  ctx.arc(20, -3, 1.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(-14, -7)
+  ctx.quadraticCurveTo(0, -9, 14, -6)
+  ctx.stroke()
+  ctx.restore()
+  // splash rings where it leaves / enters the water
+  if (k < 0.15 || k > 0.85) {
+    const a = k < 0.15 ? 1 - k / 0.15 : (k - 0.85) / 0.15
+    ctx.strokeStyle = `rgba(255,255,255,${0.8 * a})`
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.ellipse(x, y + 6, 18 * s, 5 * s, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+}
+
+/** Little crab scuttling sideways on the sand. */
+export function drawCrab(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.fillStyle = 'rgba(80,50,20,0.25)'
+  ctx.beginPath()
+  ctx.ellipse(3, 6, 11, 3, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#c2410c'
+  ctx.lineWidth = 1.6
+  for (let i = 0; i < 3; i++) {
+    const w = Math.sin(t * 14 + i) * 2
+    ctx.beginPath()
+    ctx.moveTo(-5, -1 + i * 2.5)
+    ctx.lineTo(-11, 2 + i * 3 + w)
+    ctx.moveTo(5, -1 + i * 2.5)
+    ctx.lineTo(11, 2 + i * 3 - w)
+    ctx.stroke()
+  }
+  const shell = ctx.createRadialGradient(-2, -3, 1, 0, 0, 8)
+  shell.addColorStop(0, '#fb923c')
+  shell.addColorStop(1, '#c2410c')
+  ctx.fillStyle = shell
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 8, 6, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // claws
+  ctx.beginPath()
+  ctx.arc(-9, -6, 3, 0, Math.PI * 2)
+  ctx.arc(9, -6, 3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#0b2545'
+  ctx.beginPath()
+  ctx.arc(-2.5, -6, 1.3, 0, Math.PI * 2)
+  ctx.arc(2.5, -6, 1.3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+}
+
+/** Marée calme: a rope of red-and-white buoys floating along the shore (catches the ball). */
+export function drawSafetyLine(ctx: CanvasRenderingContext2D, W: number, y: number, t: number) {
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  for (let x = 0; x <= W; x += 8) {
+    const yy = y + Math.sin(x / 40 + t * 2) * 2
+    if (x) ctx.lineTo(x, yy)
+    else ctx.moveTo(x, yy)
+  }
+  ctx.stroke()
+  for (let x = 14, i = 0; x < W; x += 28, i++) {
+    const yy = y + Math.sin(x / 40 + t * 2) * 2
+    const g = ctx.createRadialGradient(x - 2, yy - 2, 0.5, x, yy, 5)
+    g.addColorStop(0, '#ffffff')
+    g.addColorStop(1, i % 2 ? '#e8eef2' : '#ef4444')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(x, yy, 4.5, 0, Math.PI * 2)
+    ctx.fill()
   }
   ctx.restore()
 }

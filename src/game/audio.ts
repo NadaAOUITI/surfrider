@@ -3,6 +3,29 @@
 
 const MUTE_KEY = 'nettoie_muted'
 
+/**
+ * "Nearer, My God, to Thee", tune BETHANY by Lowell Mason (1856), public
+ * domain: the hymn the Titanic's band is said to have played as the ship
+ * sank. One verse (80 beats), melody + one harmony line, same rhythm:
+ * [melody midi, harmony midi, beats]. Transcribed from a public-domain MIDI.
+ */
+const A_PHRASE: [number, number, number][] = [
+  [71, 55, 2], [69, 54, 1], [67, 55, 1], [67, 60, 1.5], [64, 55, 0.5], [64, 55, 2],
+  [62, 55, 1], [67, 59, 1], [66, 57, 1], [69, 60, 1], [67, 59, 4],
+]
+const B_PHRASE: [number, number, number][] = [
+  [71, 55, 2], [69, 54, 1], [67, 55, 1], [67, 60, 1.5], [64, 55, 0.5], [64, 55, 2],
+  [62, 59, 2], [67, 55, 1], [71, 55, 1], [69, 54, 4],
+]
+const C_PHRASE: [number, number, number][] = [
+  [74, 59, 2], [76, 60, 1], [74, 59, 1], [74, 59, 1.5], [71, 55, 0.5], [74, 59, 2],
+  [74, 59, 2], [76, 60, 1], [74, 59, 1], [74, 57, 1.5], [71, 55, 0.5], [69, 54, 2],
+]
+export const HYMN: [number, number, number][] = [...A_PHRASE, ...B_PHRASE, ...A_PHRASE, ...C_PHRASE, ...A_PHRASE]
+/** Seconds per beat (100 bpm in the source, a little slower here, like a band on deck). */
+const HYMN_BEAT = 0.62
+const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12)
+
 export class Sfx {
   private ctx: AudioContext | null = null
   muted = localStorage.getItem(MUTE_KEY) === '1'
@@ -187,14 +210,75 @@ export class Sfx {
 
   /** Music bus: one melody at a time (lock), faded out in 0.15 s on stop. */
   private music: { bus: GainNode; until: number } | null = null
+  private loopTimer = 0
+
+  /**
+   * The hymn on a loop, non-stop, until stopMusic() (pause, mute, quit):
+   * flute voice on the melody, soft strings on the harmony, a low drone.
+   * Notes are scheduled 1.5 s ahead by a timer (seamless, no gap between verses
+   * except a breath). Does nothing if it is already playing.
+   */
+  playHymnLoop() {
+    const ctx = this.ready()
+    if (!ctx || (this.music && this.loopTimer)) return
+    this.stopMusic()
+    const bus = ctx.createGain()
+    bus.gain.setValueAtTime(0.0001, ctx.currentTime)
+    bus.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 0.6)
+    bus.connect(ctx.destination)
+    this.music = { bus, until: Infinity }
+    let next = ctx.currentTime + 0.1
+    let i = 0
+    const schedule = () => {
+      if (this.music?.bus !== bus) return
+      while (next < ctx.currentTime + 1.5) {
+        const [mel, harm, beats] = HYMN[i]
+        const dur = beats * HYMN_BEAT
+        if (i === 0) this.drone(ctx, bus, 98, next, 80 * HYMN_BEAT) // low G under the whole verse
+        this.voice(ctx, bus, midiHz(mel), next, dur * 0.94)
+        this.pad(ctx, bus, midiHz(harm), next, dur)
+        next += dur
+        i = (i + 1) % HYMN.length
+        if (i === 0) next += HYMN_BEAT // a breath between verses
+      }
+    }
+    schedule()
+    this.loopTimer = window.setInterval(schedule, 250)
+  }
+
+  /** Soft bowed-string note (harmony). */
+  private pad(ctx: AudioContext, out: AudioNode, freq: number, t: number, dur: number) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = 1100
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.045, t + 0.18)
+    g.gain.setValueAtTime(0.04, t + dur * 0.8)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.2)
+    for (const [type, det] of [
+      ['sawtooth', -4],
+      ['triangle', 4],
+    ] as const) {
+      const o = ctx.createOscillator()
+      o.type = type
+      o.frequency.value = freq
+      o.detune.value = det
+      o.connect(f)
+      o.start(t)
+      o.stop(t + dur + 0.25)
+    }
+    f.connect(g).connect(out)
+  }
 
   get musicPlaying() {
     return !!this.music && !!this.ctx && this.ctx.currentTime < this.music.until
   }
 
   /**
-   * An original, hymn-like minor motif (no existing tune) played by a warm
-   * triangle + sine voice with vibrato, like a tin whistle over strings.
+   * An original, hymn-like minor motif (no existing tune) played by a
+   * tin-whistle/flute voice (sine + soft triangle, breath, delayed vibrato)
+   * over a low string drone, with the ship horn and a splash.
    * 'short' ≈ 4 s (first hull collapse), 'finale' ≈ 7 s (the ship goes down).
    */
   playSinking(kind: 'short' | 'finale') {
@@ -226,6 +310,7 @@ export class Sfx {
     }
     // low string drone under the melody
     this.drone(ctx, bus, 73.4, t0, t - t0)
+    if (kind === 'short') this.horn(t0 + 0.1)
     if (kind === 'finale') {
       this.horn(t0 + 0.2)
       this.horn(t - 1.6)
@@ -238,6 +323,8 @@ export class Sfx {
   stopMusic() {
     const ctx = this.ctx
     if (!ctx || !this.music) return
+    clearInterval(this.loopTimer)
+    this.loopTimer = 0
     const { bus } = this.music
     const now = ctx.currentTime
     bus.gain.cancelScheduledValues(now)
@@ -249,18 +336,34 @@ export class Sfx {
 
   private voice(ctx: AudioContext, out: AudioNode, freq: number, t: number, dur: number) {
     const g = ctx.createGain()
+    // smooth flute-like attack and release
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.12, t + 0.06)
-    g.gain.setValueAtTime(0.1, t + dur * 0.7)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12)
+    g.gain.exponentialRampToValueAtTime(0.13, t + 0.09)
+    g.gain.setValueAtTime(0.11, t + dur * 0.75)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.18)
+    // vibrato only once the note is held (like a player)
     const vib = ctx.createOscillator()
-    vib.frequency.value = 5.5
+    vib.frequency.value = 5.2
     const vibDepth = ctx.createGain()
-    vibDepth.gain.value = freq * 0.012
+    vibDepth.gain.setValueAtTime(0, t)
+    vibDepth.gain.linearRampToValueAtTime(freq * (dur > 0.6 ? 0.014 : 0.006), t + Math.min(0.5, dur * 0.6))
     vib.connect(vibDepth)
+    // a puff of breath at the start of each note
+    const breath = ctx.createBufferSource()
+    breath.buffer = this.noise(ctx, 0.2)
+    const bf = ctx.createBiquadFilter()
+    bf.type = 'bandpass'
+    bf.frequency.value = freq * 2
+    bf.Q.value = 2
+    const bg = ctx.createGain()
+    bg.gain.setValueAtTime(0.05, t)
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.15)
+    breath.connect(bf).connect(bg).connect(out)
+    breath.start(t)
     for (const [type, mul, level] of [
-      ['triangle', 1, 1],
-      ['sine', 2, 0.35],
+      ['sine', 1, 1],
+      ['triangle', 1, 0.3],
+      ['sine', 2, 0.12],
     ] as const) {
       const o = ctx.createOscillator()
       o.type = type

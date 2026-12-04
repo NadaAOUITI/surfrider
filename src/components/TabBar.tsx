@@ -102,6 +102,38 @@ export function TabBar({ active, onPlus }: { active: Tab | null; onPlus: () => v
                 <small>Casse les vrais signalements de pollution</small>
               </span>
             </a>
+            <a
+              href="/app/nettoie/tempete"
+              className={styles.menuItem}
+              onClick={(e) => {
+                e.preventDefault()
+                setMenuOpen(false)
+                navigate('/app/nettoie/tempete')
+              }}
+            >
+              <span aria-hidden="true" style={{ fontSize: 22 }}>
+                🌪️
+              </span>
+              <span>
+                <b>Mode Tempête</b>
+                <small>Démolis le site Écume (défi)</small>
+              </span>
+            </a>
+            <a
+              href="/"
+              className={styles.menuItem}
+              onClick={(e) => {
+                e.preventDefault()
+                setMenuOpen(false)
+                navigate('/')
+              }}
+            >
+              <IconHome size={24} />
+              <span>
+                <b>Présentation d’Écume</b>
+                <small>Page d’accueil du site</small>
+              </span>
+            </a>
             <p className={styles.menuNote}>
               Écume · logiciel libre (MIT) · Nuit de l’Info 2026
               <br />

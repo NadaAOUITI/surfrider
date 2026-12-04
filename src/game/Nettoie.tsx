@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { Logo } from '../components'
 import { markSpotCleaned } from '../lib/gameCleaned'
-import { gamePath, navigate, PATHS, type GameRoute } from '../lib/router'
+import { gamePath, navigate, PATHS, type GameRoute, goBack } from '../lib/router'
 import { Sfx } from './audio'
 import { useGameData, type GameData } from './data'
 import { brickRect, wallGeometry } from './draw'
@@ -197,6 +197,9 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
   return (
     <div className={g.page}>
       <header className={g.top}>
+        <button type="button" className={g.backButton} onClick={() => goBack(PATHS.home)} aria-label="Retour">
+          ←
+        </button>
         <a
           href={PATHS.home}
           className={g.logoLink}
@@ -277,6 +280,8 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
         {phase === 'play' && hud.status === 'ready' && (
           <p className={g.launchHint} aria-live="polite">
             Touche l’écran ou appuie sur Espace pour lancer
+            <br />
+            En jeu : Espace ou tape = Cutback 🏄 · libère la tortue 🐢
           </p>
         )}
 
@@ -290,6 +295,11 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
                 {upcoming.kind === 'sample' ? 'Niveau d’exemple' : upcoming.spot_name}
                 {upcoming.note && <span className={g.waveNote}>{upcoming.note}</span>}
               </p>
+              {WAVES[hud.wave] && (
+                <p className={g.waveNote}>
+                  Plus rapide · {WAVES[hud.wave].turtles} tortues à libérer · {WAVES[hud.wave].jellies} méduses · courant plus fort
+                </p>
+              )}
               <button type="button" className={g.primary} onClick={nextWave} autoFocus>
                 Vague suivante ➔
               </button>

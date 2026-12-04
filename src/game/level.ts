@@ -149,12 +149,26 @@ export interface WaveConfig {
   speed: number
   /** The wall drifts down toward the board (px/s), never past mid-screen. */
   drift: number
+  /** Live current: how far (px) the floating pieces sway; also the strength of the current bands. */
+  current?: number
+  /** Marée calme: buoy lifeline under the board (no life lost), no speed-up. */
+  easy?: boolean
+  /** Board width multiplier. */
+  board?: number
+  /** Every piece breaks in at most this many hits. */
+  maxHits?: number
+  /** Trapped turtles to free. */
+  turtles?: number
+  /** Jellyfish the ball bounces off. */
+  jellies?: number
 }
 
 export const WAVES: WaveConfig[] = [
-  { name: 'Marée calme', speed: 1, drift: 0 },
-  { name: 'Courant fort', speed: 1.12, drift: 3 },
-  { name: 'Marée noire', speed: 1.25, drift: 5 },
+  // 1: anyone can pass it (slow, wide board, 1 hit per piece, a lifeline catches the ball)
+  { name: 'Marée calme', speed: 0.78, drift: 0, current: 4, easy: true, board: 1.45, maxHits: 1, turtles: 1, jellies: 0 },
+  // 2–3: faster, real currents, more turtles to free, jellyfish in the way, smaller board
+  { name: 'Courant fort', speed: 1.12, drift: 4, current: 15, board: 1, turtles: 2, jellies: 2 },
+  { name: 'Marée noire', speed: 1.3, drift: 6, current: 24, board: 0.85, turtles: 3, jellies: 3 },
 ]
 
 /** Short waves: quick to try, to test and to demo (a full run fits in ~3 minutes). */

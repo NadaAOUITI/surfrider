@@ -1,9 +1,10 @@
 // Mode Tempête: "L'Insubmersible Écume". The app's real landing page is the
-// ship's hull. Words, buttons and the logo are bricks; when half of a block
-// (headline, paragraph, buttons deck…) is smashed, the whole block cracks,
-// detaches as a solid slab, falls into the stormy sea at the bottom, tilts
-// stern-up and sinks. The water rises as the site goes down; at 85 % the rest
-// of the page tilts 40° and slides under the waves. A quartet keeps playing.
+// ship's hull, cut into 8–12 whole UI blocks (logo, headline, buttons, cards,
+// section titles…). Each block takes 1–2 hits; when it breaks, a hole opens in
+// the site and the block itself falls as a rigid slab, splashes into the
+// rising sea, tilts stern-up and sinks. The water rises as the site goes down;
+// at 85 % the rest of the page tilts 40° and the sea covers ~90 % of the
+// screen. A quartet keeps playing on its raft.
 // Only runs on /app/nettoie/tempete: the normal landing page is never touched.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -15,48 +16,57 @@ import { Hearts, MuteButton } from './ui'
 import g from './nettoie.module.css'
 import t from './tempete.module.css'
 
-const MAX_BRICKS = 160
 const HUD_H = 56
+const MIN_CHUNKS = 8
+const MAX_CHUNKS = 12
+/** The blocks live in the top part of the screen (the sea and the board below). */
+const PLAY_BOTTOM = 0.68
 const MAX_SLABS = 6
 const BEST_KEY = 'tempete_best'
-/** Blocks of the page: the direct children of these containers. */
-const CONTAINERS = 'header > div, main > section, footer'
-const WRECK_LINES = ['Femmes et CSS d’abord !', '404 Sous l’eau !']
+const WRECK_LINES = ['Femmes et CSS d’abord !', '404 Sous l’eau !', 'Le site prend l’eau !']
+/** Whole blocks first (logo, stat cards, list items, buttons), then text blocks. */
+const CHUNK_SELECTORS = [
+  '[class*="heroInner"] > :first-child, [class*="stat"]:not([class*="stats"]), li, a',
+  'h1, h2, h3, p',
+]
+/** Sea level: 12 % of the screen at the start, ~88 % at the end of the finale. */
+const SEA_START = 0.88
+const SEA_FINAL = 0.12
 
-/** Wrap every word of the page's text blocks in its own <span data-brick>. */
-function splitWords(root: HTMLElement) {
-  if (root.dataset.split) return
-  root.dataset.split = '1'
-  for (const block of root.querySelectorAll<HTMLElement>('h1, h2, h3, p, li')) {
-    if (block.closest('a')) continue
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
-    const nodes: Text[] = []
-    while (walker.nextNode()) nodes.push(walker.currentNode as Text)
-    for (const node of nodes) {
-      if (node.parentElement?.closest('a') || !node.textContent?.trim()) continue
-      const frag = document.createDocumentFragment()
-      for (const part of node.textContent.split(/(\s+)/)) {
-        if (!part) continue
-        if (/^\s+$/.test(part)) frag.append(part)
-        else {
-          const span = document.createElement('span')
-          span.dataset.brick = ''
-          span.className = t.word
-          span.textContent = part
-          frag.append(span)
-        }
-      }
-      node.replaceWith(frag)
+/** UI blocks of the page, top to bottom, none inside another. */
+function findChunks(root: HTMLElement, maxBottom: number): HTMLElement[] {
+  const chosen: HTMLElement[] = []
+  for (const sel of CHUNK_SELECTORS) {
+    for (const el of root.querySelectorAll<HTMLElement>(sel)) {
+      const r = el.getBoundingClientRect()
+      if (r.width < 24 || r.height < 14 || r.top < HUD_H - 1 || r.bottom > maxBottom || r.left < -1 || r.right > window.innerWidth + 1) continue
+      if (chosen.some((c) => c.contains(el) || el.contains(c))) continue
+      chosen.push(el)
     }
   }
-  for (const el of root.querySelectorAll<HTMLElement>('a, header svg')) el.dataset.brick = ''
+  return chosen.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
 }
 
-/** The block (hull section) a brick belongs to. */
-function blockOf(el: Element): Element {
-  let n: Element = el
-  while (n.parentElement && !n.parentElement.matches(CONTAINERS)) n = n.parentElement
-  return n.parentElement ? n : el
+/**
+ * Scale the page down (laid out wider, so it reflows like a bigger screen)
+ * until at least MIN_CHUNKS blocks fit above the sea. Returns the scale.
+ */
+function fitPage(root: HTMLElement, scaler: HTMLElement, H: number): number {
+  let s = 1
+  for (let i = 0; i < 4; i++) {
+    scaler.style.transform = s < 1 ? `scale(${s})` : ''
+    scaler.style.width = s < 1 ? `${100 / s}%` : ''
+    const all = findChunks(root, Infinity)
+    const target = all[Math.min(all.length, MIN_CHUNKS + 1) - 1]
+    if (!target) break
+    const bottom = target.getBoundingClientRect().bottom
+    const room = H * PLAY_BOTTOM - HUD_H
+    if (bottom <= H * PLAY_BOTTOM) break
+    s = Math.max(0.42, Math.min(1, s * (room / Math.max(1, bottom - HUD_H))))
+  }
+  scaler.style.transform = s < 1 ? `scale(${s})` : ''
+  scaler.style.width = s < 1 ? `${100 / s}%` : ''
+  return s
 }
 
 /** First visible background up the tree (the slab keeps the look of its part of the page). */
@@ -68,13 +78,6 @@ function backgroundOf(el: Element): string {
     if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') return cs.backgroundColor
   }
   return '#0b2545'
-}
-
-interface Section {
-  el: HTMLElement
-  ids: number[]
-  broken: number
-  state: 'intact' | 'cracked' | 'gone'
 }
 
 interface Slab {
@@ -94,6 +97,7 @@ interface Slab {
 
 export default function Tempete() {
   const pageRef = useRef<HTMLDivElement>(null)
+  const scalerRef = useRef<HTMLDivElement>(null)
   const slabLayer = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const engine = useRef<Engine | null>(null)
@@ -105,97 +109,93 @@ export default function Tempete() {
 
   useEffect(() => {
     const root = pageRef.current!
+    const scaler = scalerRef.current!
     const layer = slabLayer.current!
     const c = canvas.current!
     const ctx = c.getContext('2d')!
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollTo(0, 0)
-    splitWords(root)
 
     const W = () => window.innerWidth
     const H = () => window.innerHeight
-    const visible = (r: DOMRect) =>
-      r.width > 3 && r.height > 3 && r.top >= HUD_H && r.bottom <= H() * 0.66 && r.left >= 0 && r.right <= W()
-
-    const els = [...root.querySelectorAll<HTMLElement | SVGElement>('[data-brick]')]
-      .filter((el) => visible(el.getBoundingClientRect()))
-      .slice(0, MAX_BRICKS)
-    const byId = new Map(els.map((el, i) => [i, el]))
+    const scale = fitPage(root, scaler, H())
+    const chunks = findChunks(root, H() * PLAY_BOTTOM).slice(0, MAX_CHUNKS)
+    const byId = new Map(chunks.map((el, i) => [i, el]))
     const rectOf = (el: Element) => {
       const r = el.getBoundingClientRect()
       return { x: r.left, y: r.top, w: r.width, h: r.height }
     }
-    const bricks: GBrick[] = els.map((el, i) => {
-      const big = el.tagName === 'A' || el.tagName.toLowerCase() === 'svg'
-      return { id: i, ...rectOf(el), hits: big ? 2 : 1, maxHits: big ? 2 : 1, type: null, alive: true }
+    const bricks: GBrick[] = chunks.map((el, i) => {
+      const r = rectOf(el)
+      // big blocks (headline, cards, buttons) take 2 hits, small ones 1
+      const big = el.tagName === 'H1' || el.tagName === 'A' || r.w * r.h > W() * H() * 0.035
+      return { id: i, ...r, hits: big ? 2 : 1, maxHits: big ? 2 : 1, type: null, alive: true }
     })
-
-    // hull sections: the page blocks that hold at least one brick
-    const sections: Section[] = []
-    const sectionOf = new Map<number, Section>()
-    const byBlock = new Map<Element, Section>()
-    for (const [id, el] of byId) {
-      const block = blockOf(el)
-      let sec = byBlock.get(block)
-      if (!sec) {
-        sec = { el: block as HTMLElement, ids: [], broken: 0, state: 'intact' }
-        byBlock.set(block, sec)
-        sections.push(sec)
-      }
-      sec.ids.push(id)
-      sectionOf.set(id, sec)
-    }
 
     // --- sea level, slabs, bubbles ---------------------------------------------------
     let sunk = 0
-    let waterY = H() - 40
+    let waterY = H() * SEA_START
     let finale = false
     let firstHit = true
     let firstSink = true
-    let musicBoostUntil = 0
     let speechUntil = 6
     const slabs: Slab[] = []
-    const queue: Section[] = []
-    /** Cracked blocks waiting to detach (game time, so pause holds them). */
-    let pending: { sec: Section; wait: number }[] = []
+    const queue: number[] = []
     let bubbles: Bubble[] = []
     const targetWater = () => {
-      const base = H() - 40
-      if (finale) return H() * 0.62
-      return base - (sunk / Math.max(1, sections.length)) * H() * 0.2
+      if (finale) return H() * SEA_FINAL
+      // rises with every sunk block, but always leaves room under the blocks still standing
+      const raw = H() * SEA_START - (sunk / Math.max(1, chunks.length)) * H() * 0.45
+      const alive = bricks.filter((b) => b.alive)
+      const lowest = alive.length ? Math.max(...alive.map((b) => b.y + b.h)) : HUD_H
+      return Math.min(H() * SEA_START, Math.max(raw, lowest + 120))
     }
 
-    const launchSlab = (sec: Section) => {
+    const launchSlab = (id: number) => {
+      const el = byId.get(id)
+      if (!el) return
       if (slabs.length >= MAX_SLABS) {
-        queue.push(sec)
+        queue.push(id)
         return
       }
-      const r = sec.el.getBoundingClientRect()
-      const clone = sec.el.cloneNode(true) as HTMLElement
-      // words already knocked off stay gone in the slab (no replay of their fall)
-      for (const w of clone.querySelectorAll<HTMLElement>(`.${t.fall}`)) {
-        w.classList.remove(t.fall)
-        w.style.visibility = 'hidden'
-      }
-      const cs = getComputedStyle(sec.el)
-      Object.assign(clone.style, {
+      const r = el.getBoundingClientRect()
+      // the slab box has the block's exact on-screen size; inside it the clone is
+      // laid out at full size and scaled like the page (never wider than the screen)
+      const slab = document.createElement('div')
+      slab.className = `${t.slab} ${t.cracked}`
+      Object.assign(slab.style, {
         left: `${r.left}px`,
         top: `${r.top}px`,
         width: `${r.width}px`,
         height: `${r.height}px`,
+        background: backgroundOf(el),
+        borderRadius: getComputedStyle(el).borderRadius,
+      })
+      const clone = el.cloneNode(true) as HTMLElement
+      const cs = getComputedStyle(el)
+      Object.assign(clone.style, {
+        position: 'absolute',
+        left: '0',
+        top: '0',
+        width: `${r.width / scale}px`,
+        height: `${r.height / scale}px`,
         margin: '0',
         color: cs.color,
         font: cs.font,
         textAlign: cs.textAlign,
-        background: backgroundOf(sec.el),
+        listStyle: 'none',
+        transform: `scale(${scale})`,
+        transformOrigin: '0 0',
       })
-      clone.classList.remove(t.crack)
-      clone.classList.add(t.slab, t.cracked)
+      clone.classList.remove(t.crack, t.hole)
       clone.removeAttribute('id')
-      layer.append(clone)
-      sec.el.style.visibility = 'hidden'
+      slab.append(clone)
+      layer.append(slab)
+      // a dark, jagged hole opens where the block was
+      el.classList.remove(t.crack)
+      el.classList.add(t.hole)
       slabs.push({
-        el: clone,
+        el: slab,
         x: r.left,
         y: r.top,
         w: r.width,
@@ -203,42 +203,27 @@ export default function Tempete() {
         dy: 0,
         vy: 0,
         rot: 0,
-        tilt: (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 15),
+        tilt: (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 10),
         phase: 'fall',
         t: 0,
         bubbleT: 0,
       })
     }
 
-    const detach = (sec: Section) => {
-      if (sec.state !== 'intact') return
-      sec.state = 'cracked'
-      sec.el.classList.add(t.crack)
-      eng.say('Coque fissurée !', 1)
-      sfx.creak()
-      // the rest of the block goes down with it (its bricks count as smashed)
-      eng.collapse(sec.ids)
-      pending.push({ sec, wait: calm ? 0 : 0.26 })
-    }
-
     const onSplash = (s: Slab) => {
       sunk += 1
-      eng.splash(s.x + s.w / 2, waterY, 36)
+      eng.splash(s.x + s.w / 2, waterY, 40)
       sfx.bigSplash()
       if (firstSink) {
         firstSink = false
         eng.say('L’insubmersible coule !', 2)
-        sfx.playSinking('short')
-        musicBoostUntil = eng.t + 4
+        sfx.horn()
         speechUntil = eng.t + 6
       } else eng.say(WRECK_LINES[sunk % WRECK_LINES.length], 1)
     }
 
     const stepSlabs = (dt: number) => {
-      waterY += (targetWater() - waterY) * Math.min(1, dt * (finale ? 0.6 : 1.5))
-      for (const p of pending) p.wait -= dt
-      for (const p of pending.filter((p) => p.wait <= 0)) launchSlab(p.sec)
-      pending = pending.filter((p) => p.wait > 0)
+      waterY += (targetWater() - waterY) * Math.min(1, dt * (finale ? 0.5 : 1.2))
       for (const s of slabs) {
         s.t += dt
         if (calm) {
@@ -261,12 +246,12 @@ export default function Tempete() {
             onSplash(s)
           }
         } else {
-          // half-submerged: tilt stern-up, then slowly go under
+          // half-submerged: tilt stern-up (40–50°), then slowly go under
           s.rot += (s.tilt - s.rot) * Math.min(1, dt * 1.6)
-          s.dy += (s.t < 1.6 ? 12 : 55) * dt
+          s.dy += (s.t < 1.4 ? 14 : 70) * dt
           s.bubbleT -= dt
           if (s.bubbleT <= 0 && bubbles.length < 80) {
-            s.bubbleT = 0.12
+            s.bubbleT = 0.1
             bubbles.push({ x: s.x + Math.random() * s.w, y: waterY + 30 + Math.random() * 40, r: 2 + Math.random() * 4, vy: 40 + Math.random() * 50 })
           }
         }
@@ -277,7 +262,7 @@ export default function Tempete() {
         s.el.remove()
         slabs.splice(slabs.indexOf(s), 1)
         const next = queue.shift()
-        if (next) launchSlab(next)
+        if (next !== undefined) launchSlab(next)
       }
       for (const b of bubbles) {
         b.y -= b.vy * dt
@@ -301,24 +286,26 @@ export default function Tempete() {
       backdrop: (cx, time) => {
         drawStormSea(cx, W(), H(), time, waterY, calm)
         drawBubbles(cx, bubbles)
-        drawQuartet(cx, 64, waterY, time, calm, time < speechUntil || time % 14 < 4, time < musicBoostUntil ? 1 : 0)
+        const qs = W() < 500 ? 2.5 : 3
+        drawQuartet(cx, 50 * qs + 6, waterY, time, calm, time < speechUntil || time % 14 < 4, sfx.musicPlaying ? 1 : 0, qs, W())
       },
-      onBreak: (b) => {
+      onHit: (b) => {
+        // first hit on a 2-hit block: it cracks and shakes
         const el = byId.get(b.id)
         if (!el) return
-        el.classList.add(t.fall)
-        // hidden once the fall animation is over (timer as a fallback when animations don't run)
-        setTimeout(() => (el.style.visibility = 'hidden'), 950)
+        el.classList.add(t.crack)
+        sfx.creak()
+        if (firstHit) {
+          firstHit = false
+          eng.say('Iceberg droit devant !', 2)
+        } else eng.say('Coque fissurée !', 1)
+      },
+      onBreak: (b) => {
         if (firstHit) {
           firstHit = false
           eng.say('Iceberg droit devant !', 2)
         }
-        const sec = sectionOf.get(b.id)
-        if (!sec || sec.state !== 'intact') return
-        sec.broken += 1
-        const share = sec.broken / sec.ids.length
-        // half the block smashed, or a heavy hit (link / logo) on an already damaged block
-        if (share >= 0.5 || (b.maxHits > 1 && share >= 0.34)) detach(sec)
+        launchSlab(b.id)
       },
     })
     engine.current = eng
@@ -332,9 +319,9 @@ export default function Tempete() {
       c.style.width = `${W()}px`
       c.style.height = `${H()}px`
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      // the page reflows on resize: read the bricks' new positions
+      // the page reflows on resize: read the blocks' new positions
       const rects = new Map<number, { x: number; y: number; w: number; h: number }>()
-      for (const [id, el] of byId) if (!el.classList.contains(t.fall)) rects.set(id, rectOf(el))
+      for (const [id, el] of byId) if (!el.classList.contains(t.hole)) rects.set(id, rectOf(el))
       eng.resize(W(), H(), rects)
     }
     fit()
@@ -345,9 +332,8 @@ export default function Tempete() {
     let finaleTimer = 0
     const startFinale = () => {
       finale = true
-      for (const sec of sections) if (sec.state === 'intact') sec.state = 'gone'
-      sfx.playSinking('finale')
-      musicBoostUntil = eng.t + 7
+      sfx.horn()
+      sfx.bigSplash()
       speechUntil = eng.t + 8
       eng.say('L’insubmersible coule !', 2)
       root.classList.add(calm ? t.pageFade : t.pageSink)
@@ -363,17 +349,21 @@ export default function Tempete() {
     let raf = 0
     let last = performance.now()
     let ended = false
+    let musicOn = false
     const frame = (now: number) => {
       const dt = Math.min((now - last) / 1000, 1 / 30)
       last = now
       eng.update(dt)
       if (eng.status !== 'paused') stepSlabs(dt)
+      // the hymn plays non-stop from the first launch, also on the lifeboat card;
+      // pause/mute stop it, and it picks up again on resume/unmute
+      if (eng.status === 'playing') musicOn = true
+      if (musicOn && eng.status !== 'paused' && !sfx.musicPlaying) sfx.playHymnLoop()
       if (!ended && eng.status === 'won') {
         ended = true
         startFinale()
       } else if (!ended && eng.status === 'lost') {
         ended = true
-        sfx.stopMusic()
         showSummary()
       }
       eng.draw(ctx)
@@ -432,7 +422,9 @@ export default function Tempete() {
   return (
     <div className={t.root}>
       <div ref={pageRef} className={t.page} aria-hidden="true" inert>
-        <Landing />
+        <div ref={scalerRef} className={t.scaler}>
+          <Landing />
+        </div>
       </div>
       <div ref={slabLayer} className={t.slabs} aria-hidden="true" />
       <div

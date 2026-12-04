@@ -5,6 +5,7 @@ import { BigButton, Card, Chip, ChipGroup, WaveHeader } from '../components'
 import { createProfile } from '../db/repo'
 import { ACTIVITIES, type Activity } from '../db/types'
 import { ACTIVITY_LABELS } from '../lib/labels'
+import { navigate } from '../lib/router'
 import s from './screen.module.css'
 
 const MAX_NICKNAME = 30
@@ -34,6 +35,16 @@ export default function Onboarding() {
     <>
       <WaveHeader title="Bienvenue !" subtitle="Note tes sessions, aide Surfrider à protéger l’océan." />
       <form className={`${s.page} ${s.withBar}`} onSubmit={submit} noValidate>
+        <a
+          href="/"
+          className={s.back}
+          onClick={(e) => {
+            e.preventDefault()
+            navigate('/')
+          }}
+        >
+          ← Retour au site
+        </a>
         <p className={s.hint}>
           Pas de compte, pas de mot de passe : ton pseudo reste sur ton téléphone avec un identifiant anonyme.
         </p>

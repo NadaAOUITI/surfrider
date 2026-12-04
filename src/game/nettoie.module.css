@@ -20,6 +20,26 @@
   padding: calc(4px + env(safe-area-inset-top)) var(--gutter) 4px;
 }
 
+.backButton {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.backButton:active {
+  transform: translateY(1px);
+}
+
 .logoLink {
   display: inline-flex;
   min-height: var(--tap);
@@ -76,6 +96,12 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* 3D: the sea is a plane tilted away from the player, a sunny sky behind the horizon */
+  perspective: 900px;
+  perspective-origin: 50% 100%;
+  background:
+    radial-gradient(circle at 72% 9%, rgba(255, 244, 200, 0.95) 0, rgba(255, 244, 200, 0) 18%),
+    linear-gradient(#8fd0ec 0, #cdeef7 11%, #e9f7fb 12.5%, #3a6b6e 13%, #2c5b62 60%, #24515a 100%);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -92,6 +118,8 @@
   position: absolute;
   inset: 0;
   display: block;
+  transform: rotateX(10deg);
+  transform-origin: 50% 100%;
 }
 
 /* --- HUD --------------------------------------------------------------------------- */

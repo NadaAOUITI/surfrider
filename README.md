@@ -104,6 +104,13 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   proches, toujours de vrais signalements ; sinon « Les déchets reviennent ! »). Vitesse de base selon
   l’écran, +1 % par touche et +0,3 %/s (plafond ×1,85), un peu de répit après une vie perdue ou une
   vague. À partir de la vague 2 le mur descend lentement ; en Marée noire le pétrole résiste un coup de plus.
+  Difficulté progressive :
+  - **Marée calme** (facile, pour tout le monde) : balle lente sans accélération, planche ×1,45, chaque
+    déchet part en 1 coup, et une ligne de bouées le long du rivage renvoie la balle (« Rattrapée par la
+    bouée ! 🛟 ») : impossible de perdre une vie ; 1 tortue.
+  - **Courant fort** : plus rapide, courant marqué, 2 tortues, 2 méduses qui font rebondir la balle.
+  - **Marée noire** : encore plus rapide, courant violent, planche ×0,85, 3 tortues, 3 méduses.
+  La carte « Vague suivante » annonce ce qui arrive.
   Score multiplié par le numéro de vague. Une vague est gagnée à 85 % de pollution nettoyée : un surfeur
   souriant passe sur une grosse vague qui emporte le reste (son de vague synthétisé), puis le joueur
   choisit « Vague suivante » ou « Terminer ».
@@ -117,19 +124,38 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   local, aucun nom demandé.
 - **Visuel** : vue d’en haut d’un vrai spot (houle qui roule vers la plage, écume qui monte et descend
   sur le sable), vraies bouteilles, nappes irisées, mousse, eau trouble, nuage d’odeur ; planche de surf
-  qui s’incline, goutte d’écume avec traînée.
+  qui s’incline, goutte d’écume avec traînée. Rendu 2,5D : horizon ensoleillé et reflet du soleil,
+  houle en perspective (plus petite au loin) avec crêtes scintillantes, sable mouillé miroir, ombres
+  portées sous la balle, la planche et les déchets, bouteilles et nappes brillantes ; un surfeur ombré
+  debout sur la planche se penche avec le mouvement et s’accroupit sur les gros coups. Vraie 3D CSS :
+  le plan d’eau est incliné en perspective (rotateX 10°) devant un ciel avec soleil à l’horizon ; balle
+  en sphère ombrée. Faune : poissons, dauphin qui saute toutes les 6 s, crabe sur le sable, méduses.
+- **Surf Cutback** : en jeu, Espace ou une touche sur l’écran fait bondir la planche (gerbe d’eau, recharge
+  0,6 s). Toucher la balle pendant le bond déclenche un **Hydro-Smash** (« Cutback Smash ! ») : balle cyan
+  lumineuse qui traverse les déchets sans rebondir pendant 1,4 s.
+- **Courants** : les déchets dérivent de gauche à droite avec la houle (faible en vague 1, plus fort en
+  vagues 2 et 3) ; deux bandes de courant animées dévient la trajectoire de la balle.
+- **Tortues à libérer** : 1 / 2 / 3 tortues prises dans un filet selon la vague (2 coups, 1 en Hydro-Smash). Libérée
+  (« Tortue libérée ! 🐢 », +50 × vague), elle fonce sur les 4 déchets les plus proches puis plonge.
+  Elle ne compte pas dans les signalements.
 - **Encouragements** : « Bien joué ! », « Tube parfait ! ×8 », « La moitié ! L’eau s’éclaircit »,
   « Dernier déchet ! », « Pas grave, on y retourne ! »… 2 messages max à l’écran, jamais devant la balle.
 - **Finitions** : particules, secousse, ondes d’eau propre, sons Web Audio (coupables), fond qui passe
   de trouble à turquoise, `prefers-reduced-motion` respecté, pause (bouton, Échap/P, onglet masqué).
 - **Mode Tempête « L’Insubmersible Écume »** : la vraie page d’accueil devient la coque d’un paquebot.
-  Chaque mot, bouton et le logo sont des briques ; quand la moitié d’un bloc (titre, paragraphe, boutons…)
-  est cassée, le bloc entier se fissure, se détache comme une dalle rigide, tombe dans la mer déchaînée
-  en bas de l’écran (gerbe d’écume, son d’impact, secousse), se cabre à 35–50° et coule (bulles). L’eau
-  monte à mesure que le site sombre. À 85 %, le reste de la page se cabre à 40° et glisse sous les
-  vagues, puis un canot de sauvetage affiche le bilan (score, record, Rejouer). Un quatuor joue sur un
-  radeau (« Ce fut un honneur de coder avec vous. »). Musique originale synthétisée en Web Audio
-  (motif de 4 s au premier naufrage, final de 7 s avec corne de brume), une seule mélodie à la fois,
+  La page est réduite pour que 8 à 12 blocs entiers de l’interface tiennent au-dessus de la mer (logo,
+  titre, paragraphes, boutons « Commencer » et « Espace Surfrider », titres de section, cartes de
+  chiffres) ; ce sont les briques (1 à 2 coups, le 1er fissure le bloc). Cassé, le bloc laisse un trou
+  noir déchiqueté dans le site et tombe comme une dalle rigide dans la mer déchaînée (gerbe d’écume,
+  son d’impact, secousse), se cabre à 40–50°, bleuit sous l’eau et coule (bulles). L’eau, translucide
+  avec une épaisse crête d’écume, part de 12 % de l’écran et monte à chaque bloc coulé (la planche monte
+  avec elle). À 85 %, le reste de la page se cabre à 40° et la mer recouvre ~88 % de l’écran, puis un
+  canot de sauvetage affiche le bilan (score, record, Rejouer). Un grand quatuor (×2,5–3) joue sur un
+  radeau (« Messieurs, ce fut un honneur de coder avec vous. »). Musique en boucle sans fin dès le premier
+  lancer : « Nearer, My God, to Thee » (air BETHANY, Lowell Mason, 1856, domaine public), l’hymne que
+  l’orchestre du Titanic aurait joué pendant le naufrage, synthétisé en Web Audio (flûte sur la mélodie,
+  cordes sur l’harmonie, bourdon grave), corne de brume et gerbe au premier naufrage et au final ; elle
+  continue sur le canot de sauvetage,
   coupée en 0,15 s par la pause, le son coupé ou la sortie. Balle bouée orange et blanche, 6 dalles
   animées max (transform GPU). « Remettre le site en état » recharge la page.
 - **Entrées** : carte sur l’écran de confirmation de session, bouton sur chaque fiche spot, menu de l’app.
