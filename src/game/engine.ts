@@ -4,7 +4,7 @@
 
 import type { PollutionType } from '../db/types'
 import type { Sfx } from './audio'
-import { drawFoamBall, drawOcean, drawPollution, drawSurfboard, drawWash, TYPE_STYLE } from './draw'
+import { drawFoamBall, drawLifeRing, drawOcean, drawPollution, drawSurfboard, drawWash, TYPE_STYLE } from './draw'
 import type { Brick, WaveConfig } from './level'
 
 export interface GBrick {
@@ -101,6 +101,14 @@ export interface EngineOptions {
   waves?: number
   /** Share of the bricks that clears a wave (default 1 = all). */
   clearAt?: number
+  /** Mode Tempête: drawn under the board and ball when drawWorld is false (beach, water…). */
+  backdrop?: (ctx: CanvasRenderingContext2D, t: number) => void
+  /** Overrides the waterline (Mode Tempête: the water rises). */
+  shoreY?: () => number
+  /** false: no built-in progress/combo messages (the mode says its own). */
+  encourage?: boolean
+  /** 'ring': high-contrast orange life-ring ball (readable over light and dark pages). */
+  ball?: 'foam' | 'ring'
 }
 
 /** Wave-wash transition between waves (s). */
@@ -275,6 +283,31 @@ export class Engine {
     }
   }
 
+  /**
+   * Mode Tempête: a whole hull section detaches. Its remaining bricks count as
+   * broken (10 pts each); returns the ids that were still standing.
+   */
+  collapse(ids: number[]): number[] {
+    if (this.status !== 'playing' && this.status !== 'ready') return []
+    const gone = this.bricks.filter((b) => ids.includes(b.id) && b.alive)
+    for (const b of gone) {
+      b.alive = false
+      this.broken += 1
+      this.brokenAll += 1
+      this.score += 10
+    }
+    if (gone.length && this.broken >= this.needed) this.endWave()
+    this.emit()
+    return gone.map((b) => b.id)
+  }
+
+  /** Foam burst + shake (a slab hitting the water). */
+  splash(x: number, y: number, n = 30) {
+    this.burst(x, y, '#ffffff', n)
+    this.burst(x, y, '#9ee8da', Math.round(n / 2))
+    if (!this.calm) this.shakeUntil = this.t + 0.3
+  }
+
   /** "Terminer" after a cleared wave: the run ends as a win. */
   finish() {
     if (this.status !== 'cleared') return
@@ -319,7 +352,7 @@ export class Engine {
 
   /** y of the beach waterline. */
   shoreY() {
-    return this.H - Math.max(40, this.H * 0.07)
+    return this.o.shoreY?.() ?? this.H - Math.max(40, this.H * 0.07)
   }
 
   boardY() {
@@ -547,7 +580,7 @@ export class Engine {
       const kinds: DropKind[] = ['multi', 'long', 'heart']
       this.drops.push({ kind: kinds[Math.floor(Math.random() * 3)], x: cx, y: cy })
     }
-    this.encourage(br)
+    if (this.o.encourage !== false) this.encourage(br)
     this.o.onBreak?.(br)
     if (this.broken >= this.needed) this.endWave()
     this.emit()
@@ -700,7 +733,10 @@ export class Engine {
       const flee = this.status === 'washing' ? washK : this.status === 'cleared' ? 1 : 0
       drawOcean(ctx, W, H, this.t, progress, this.shoreY(), this.calm, flee)
     }
-    else ctx.clearRect(0, 0, W, H)
+    else {
+      ctx.clearRect(0, 0, W, H)
+      this.o.backdrop?.(ctx, this.t)
+    }
     if (this.shakeUntil > this.t) ctx.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6)
 
     if (this.o.drawWorld) {
@@ -774,7 +810,10 @@ export class Engine {
       const tilt = this.calm ? 0 : Math.max(-0.15, Math.min(0.15, this.board.v / 3000))
       drawSurfboard(ctx, this.board.x, this.boardY(), this.board.w, BOARD_H, tilt, this.longUntil > this.t)
     }
-    for (const b of this.balls) drawFoamBall(ctx, b.x, b.y, BALL_R, b.stuck ? [] : b.trail, b.slowUntil > this.t)
+    for (const b of this.balls) {
+      if (this.o.ball === 'ring') drawLifeRing(ctx, b.x, b.y, BALL_R + 2, b.stuck ? [] : b.trail, this.t)
+      else drawFoamBall(ctx, b.x, b.y, BALL_R, b.stuck ? [] : b.trail, b.slowUntil > this.t)
+    }
     if (this.status === 'washing') {
       drawWash(ctx, W, H, Math.min(1, (this.t - this.washT0) / WASH_S), this.t)
     }

@@ -823,3 +823,43 @@ export function drawFoamBall(ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.fill()
   }
 }
+
+/**
+ * Mode Tempête ball: an orange-and-white life ring with a dark outline and a
+ * glow, readable over both the navy hero and the white page sections.
+ */
+export function drawLifeRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, trail: { x: number; y: number }[], t: number) {
+  ctx.save()
+  trail.forEach((p, i) => {
+    const k = (i + 1) / (trail.length + 1)
+    ctx.globalAlpha = 0.35 * k
+    ctx.fillStyle = '#ff7a1a'
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, r * (0.4 + 0.5 * k), 0, Math.PI * 2)
+    ctx.fill()
+  })
+  ctx.globalAlpha = 1
+  // glow
+  const glow = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4)
+  glow.addColorStop(0, 'rgba(255,200,120,0.7)')
+  glow.addColorStop(1, 'rgba(255,200,120,0)')
+  ctx.fillStyle = glow
+  ctx.beginPath()
+  ctx.arc(x, y, r * 2.4, 0, Math.PI * 2)
+  ctx.fill()
+  // dark outline then the ring, 4 orange / 4 white segments, spinning
+  ctx.lineWidth = r * 0.75 + 3
+  ctx.strokeStyle = '#0b2545'
+  ctx.beginPath()
+  ctx.arc(x, y, r * 0.72, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = r * 0.75
+  for (let i = 0; i < 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2 + t * 3
+    ctx.strokeStyle = i % 2 ? '#ffffff' : '#ff6a00'
+    ctx.beginPath()
+    ctx.arc(x, y, r * 0.72, a0, a0 + Math.PI / 4 + 0.02)
+    ctx.stroke()
+  }
+  ctx.restore()
+}

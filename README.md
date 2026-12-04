@@ -122,8 +122,16 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   « Dernier déchet ! », « Pas grave, on y retourne ! »… 2 messages max à l’écran, jamais devant la balle.
 - **Finitions** : particules, secousse, ondes d’eau propre, sons Web Audio (coupables), fond qui passe
   de trouble à turquoise, `prefers-reduced-motion` respecté, pause (bouton, Échap/P, onglet masqué).
-- **Mode Tempête** : la vraie page d’accueil devient le mur : chaque mot, bouton et le logo sont des
-  briques qui tremblent puis tombent. « Remettre le site en état » recharge la page.
+- **Mode Tempête « L’Insubmersible Écume »** : la vraie page d’accueil devient la coque d’un paquebot.
+  Chaque mot, bouton et le logo sont des briques ; quand la moitié d’un bloc (titre, paragraphe, boutons…)
+  est cassée, le bloc entier se fissure, se détache comme une dalle rigide, tombe dans la mer déchaînée
+  en bas de l’écran (gerbe d’écume, son d’impact, secousse), se cabre à 35–50° et coule (bulles). L’eau
+  monte à mesure que le site sombre. À 85 %, le reste de la page se cabre à 40° et glisse sous les
+  vagues, puis un canot de sauvetage affiche le bilan (score, record, Rejouer). Un quatuor joue sur un
+  radeau (« Ce fut un honneur de coder avec vous. »). Musique originale synthétisée en Web Audio
+  (motif de 4 s au premier naufrage, final de 7 s avec corne de brume), une seule mélodie à la fois,
+  coupée en 0,15 s par la pause, le son coupé ou la sortie. Balle bouée orange et blanche, 6 dalles
+  animées max (transform GPU). « Remettre le site en état » recharge la page.
 - **Entrées** : carte sur l’écran de confirmation de session, bouton sur chaque fiche spot, menu de l’app.
 - Code : `src/game/` (`level.ts` testé, `engine.ts`, `draw.ts`, `audio.ts`, `Nettoie.tsx`, `Tempete.tsx`).
   `?debug` expose le moteur (`window.__engine`) pour les tests automatisés.

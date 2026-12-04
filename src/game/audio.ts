@@ -13,7 +13,10 @@ export class Sfx {
   setMuted(m: boolean) {
     this.muted = m
     localStorage.setItem(MUTE_KEY, m ? '1' : '0')
-    if (m) this.stopAmbientNodes()
+    if (m) {
+      this.stopAmbientNodes()
+      this.stopMusic()
+    }
     else if (this.wantAmbient) this.startAmbient()
   }
 
@@ -179,5 +182,197 @@ export class Sfx {
 
   gameOver() {
     ;[392, 330, 262].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.08, i * 0.18))
+  }
+  // --- Mode Tempête: the sinking --------------------------------------------------------
+
+  /** Music bus: one melody at a time (lock), faded out in 0.15 s on stop. */
+  private music: { bus: GainNode; until: number } | null = null
+
+  get musicPlaying() {
+    return !!this.music && !!this.ctx && this.ctx.currentTime < this.music.until
+  }
+
+  /**
+   * An original, hymn-like minor motif (no existing tune) played by a warm
+   * triangle + sine voice with vibrato, like a tin whistle over strings.
+   * 'short' ≈ 4 s (first hull collapse), 'finale' ≈ 7 s (the ship goes down).
+   */
+  playSinking(kind: 'short' | 'finale') {
+    const ctx = this.ready()
+    if (!ctx) return
+    if (this.musicPlaying) {
+      if (kind === 'short') return // never two melodies at once
+      this.stopMusic()
+    }
+    const t0 = ctx.currentTime + 0.05
+    const bus = ctx.createGain()
+    bus.gain.value = 0.9
+    bus.connect(ctx.destination)
+    // D minor; [midi note, beats]; 1 beat = 0.5 s
+    const D = 62
+    const short: [number, number][] = [
+      [D, 1], [D + 3, 1], [D + 7, 1.5], [D + 5, 0.5], [D + 3, 1], [D + 2, 1], [D, 2],
+    ]
+    const finale: [number, number][] = [
+      [D - 5, 1], [D, 1], [D + 3, 1], [D + 2, 0.5], [D, 0.5], [D - 2, 1], [D, 1],
+      [D + 3, 1], [D + 7, 1], [D + 8, 1], [D + 7, 0.5], [D + 5, 0.5], [D + 3, 1], [D + 2, 1], [D, 2],
+    ]
+    const notes = kind === 'short' ? short : finale
+    let t = t0
+    for (const [midi, beats] of notes) {
+      const dur = beats * 0.5
+      this.voice(ctx, bus, 440 * 2 ** ((midi - 69) / 12), t, dur)
+      t += dur
+    }
+    // low string drone under the melody
+    this.drone(ctx, bus, 73.4, t0, t - t0)
+    if (kind === 'finale') {
+      this.horn(t0 + 0.2)
+      this.horn(t - 1.6)
+      this.bigSplash(t - 0.8)
+    }
+    this.music = { bus, until: t + 0.3 }
+  }
+
+  /** Stop the melody with a short fade (pause, mute, quit, replay). */
+  stopMusic() {
+    const ctx = this.ctx
+    if (!ctx || !this.music) return
+    const { bus } = this.music
+    const now = ctx.currentTime
+    bus.gain.cancelScheduledValues(now)
+    bus.gain.setValueAtTime(bus.gain.value, now)
+    bus.gain.linearRampToValueAtTime(0, now + 0.15)
+    setTimeout(() => bus.disconnect(), 250)
+    this.music = null
+  }
+
+  private voice(ctx: AudioContext, out: AudioNode, freq: number, t: number, dur: number) {
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.06)
+    g.gain.setValueAtTime(0.1, t + dur * 0.7)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12)
+    const vib = ctx.createOscillator()
+    vib.frequency.value = 5.5
+    const vibDepth = ctx.createGain()
+    vibDepth.gain.value = freq * 0.012
+    vib.connect(vibDepth)
+    for (const [type, mul, level] of [
+      ['triangle', 1, 1],
+      ['sine', 2, 0.35],
+    ] as const) {
+      const o = ctx.createOscillator()
+      o.type = type
+      o.frequency.value = freq * mul
+      vibDepth.connect(o.frequency)
+      const lv = ctx.createGain()
+      lv.gain.value = level
+      o.connect(lv).connect(g)
+      o.start(t)
+      o.stop(t + dur + 0.2)
+    }
+    vib.start(t)
+    vib.stop(t + dur + 0.2)
+    g.connect(out)
+  }
+
+  private drone(ctx: AudioContext, out: AudioNode, freq: number, t: number, dur: number) {
+    const o = ctx.createOscillator()
+    o.type = 'sawtooth'
+    o.frequency.value = freq
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = 320
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.6)
+    g.gain.setValueAtTime(0.05, t + dur - 0.6)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.3)
+    o.connect(f).connect(g).connect(out)
+    o.start(t)
+    o.stop(t + dur + 0.4)
+  }
+
+  /** Ship horn: two detuned low sawtooths (~65 Hz) through a low-pass. */
+  horn(at?: number) {
+    const ctx = this.ready()
+    if (!ctx) return
+    const t = at ?? ctx.currentTime
+    const out = this.music?.bus ?? ctx.destination
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = 260
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.25)
+    g.gain.setValueAtTime(0.22, t + 1.3)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8)
+    for (const hz of [65, 65.8, 130.5]) {
+      const o = ctx.createOscillator()
+      o.type = 'sawtooth'
+      o.frequency.value = hz
+      o.connect(f)
+      o.start(t)
+      o.stop(t + 1.9)
+    }
+    f.connect(g).connect(out)
+  }
+
+  /** A slab hitting the water: deep thump + noise burst. */
+  bigSplash(at?: number) {
+    const ctx = this.ready()
+    if (!ctx) return
+    const t = at ?? ctx.currentTime
+    const thump = ctx.createOscillator()
+    thump.frequency.setValueAtTime(110, t)
+    thump.frequency.exponentialRampToValueAtTime(38, t + 0.4)
+    const tg = ctx.createGain()
+    tg.gain.setValueAtTime(0.35, t)
+    tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.5)
+    thump.connect(tg).connect(ctx.destination)
+    thump.start(t)
+    thump.stop(t + 0.55)
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise(ctx, 1)
+    const f = ctx.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.setValueAtTime(2400, t)
+    f.frequency.exponentialRampToValueAtTime(400, t + 0.9)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.45, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1)
+    src.connect(f).connect(g).connect(ctx.destination)
+    src.start(t)
+  }
+
+  /** Hull creak: a slow, rough, falling low tone. */
+  creak() {
+    const ctx = this.ready()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const o = ctx.createOscillator()
+    o.type = 'sawtooth'
+    o.frequency.setValueAtTime(140, t)
+    o.frequency.linearRampToValueAtTime(90, t + 0.7)
+    const am = ctx.createOscillator()
+    am.frequency.value = 23
+    const amg = ctx.createGain()
+    amg.gain.value = 0.04
+    am.connect(amg)
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.frequency.value = 300
+    f.Q.value = 4
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.1)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8)
+    amg.connect(g.gain)
+    o.connect(f).connect(g).connect(ctx.destination)
+    o.start(t)
+    am.start(t)
+    o.stop(t + 0.85)
+    am.stop(t + 0.85)
   }
 }
