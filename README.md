@@ -100,7 +100,12 @@ Casser les briques = nettoyer le spot. La planche est une planche de surf, la ba
   proches, toujours de vrais signalements ; sinon « Les déchets reviennent ! »). Vitesse de base selon
   l’écran, +1 % par touche et +0,3 %/s (plafond ×1,85), un peu de répit après une vie perdue ou une
   vague. À partir de la vague 2 le mur descend lentement ; en Marée noire le pétrole résiste un coup de plus.
-  Score multiplié par le numéro de vague.
+  Score multiplié par le numéro de vague. Une vague est gagnée à 85 % de pollution nettoyée : un surfeur
+  souriant passe sur une grosse vague qui emporte le reste (son de vague synthétisé), puis le joueur
+  choisit « Vague suivante » ou « Terminer ».
+- **Record et classement** : record en direct dans la barre du haut ; en fin de partie, top 4 des parties
+  jouées sur ce téléphone avec des pseudos anonymes (« Surfeur #402 », « Gardien La Piste »…), stocké en
+  local, aucun nom demandé.
 - **Visuel** : vue d’en haut d’un vrai spot (houle qui roule vers la plage, écume qui monte et descend
   sur le sable), vraies bouteilles, nappes irisées, mousse, eau trouble, nuage d’odeur ; planche de surf
   qui s’incline, goutte d’écume avec traînée.

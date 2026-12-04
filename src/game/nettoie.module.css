@@ -154,68 +154,62 @@
   }
 }
 
-/* Between two waves: full-screen tap target, auto-advances. */
-.waveBanner {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
+.waveNote {
+  align-self: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+/* Score + record, wave + progress bar */
+.hudScoreBox {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px;
-  border: 0;
-  background: rgba(11, 37, 69, 0.6);
-  color: var(--white);
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-  animation: bannerIn 0.35s ease-out;
+  line-height: 1.05;
 }
 
-.waveBanner strong {
-  font-family: var(--font-display, inherit);
-  font-size: clamp(1.6rem, 7vw, 2.6rem);
-  line-height: 1.1;
-  color: var(--sun, #ffc857);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+.hudBest {
+  color: var(--sun);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.waveBanner > span {
-  font-size: 1.1rem;
-  font-weight: 700;
+.hudWaveBox {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.8rem;
+  text-align: right;
 }
 
-.waveBanner small {
-  margin-top: 8px;
-  opacity: 0.85;
-}
-
-.waveDone {
-  color: var(--lagoon);
-}
-
-.waveNote {
-  padding: 4px 12px;
+.progress {
+  display: block;
+  height: 8px;
+  overflow: hidden;
   border-radius: 999px;
-  background: var(--coral, #ff6b4a);
-  color: #0b2545;
+  background: rgba(255, 255, 255, 0.18);
 }
 
-@keyframes bannerIn {
-  from {
-    opacity: 0;
-    transform: scale(1.08);
-  }
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #13c4a3, #5ee6f0);
+  box-shadow: 0 0 8px rgba(94, 230, 240, 0.6);
+  transition: width 0.25s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .waveBanner {
-    animation: none;
+  .progress span {
+    transition: none;
   }
 }
-
 .hudButtons {
   display: flex;
   gap: 6px;
@@ -411,5 +405,156 @@
   border-radius: var(--radius-full);
   background: var(--sun);
   color: var(--ink);
+  font-weight: 800;
+}
+
+/* --- Compact cards ------------------------------------------------------------------- */
+
+.compact {
+  width: min(340px, 100%);
+  text-align: center;
+}
+
+.nextUp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.nextUp > span:first-child {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.nextUp b {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--ocean);
+}
+
+.statBadge {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background: var(--ink);
+  color: var(--white);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pills li {
+  padding: 4px 10px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 2px 12px 2px 8px;
+  font-size: 0.95rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--ocean);
+}
+
+.scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.scores > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+
+.scores span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.scores b {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scores small {
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.isRecord {
+  border-color: var(--sun) !important;
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+
+.board li {
+  display: grid;
+  grid-template-columns: 2em 1fr auto;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+}
+
+.board li:nth-child(odd) {
+  background: rgba(11, 37, 69, 0.05);
+}
+
+.board li span:first-child {
+  color: var(--text-muted);
+  font-weight: 800;
+}
+
+.board b {
+  font-variant-numeric: tabular-nums;
+}
+
+.board .me {
+  background: var(--sun) !important;
   font-weight: 800;
 }

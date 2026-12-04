@@ -4,7 +4,6 @@
 import {
   lazy,
   Suspense,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -19,6 +18,7 @@ import { useGameData, type GameData } from './data'
 import { brickRect, wallGeometry } from './draw'
 import { Engine, type GBrick, type Hud } from './engine'
 import { buildCampaign, summarizeSpots, WAVES, type Level } from './level'
+import { saveRun, topRows, type BoardRow } from './leaderboard'
 import { Hearts, MuteButton } from './ui'
 import g from './nettoie.module.css'
 
@@ -104,6 +104,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
     lives: 3,
     broken: 0,
     total: level.bricks.length,
+    needed: level.bricks.length,
     brokenAll: 0,
     combo: 0,
     wave: 1,
@@ -112,6 +113,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
   const engine = useRef<Engine | null>(null)
   const [best, setBest] = useState(() => Number(localStorage.getItem(bestKey(level)) ?? 0))
   const [record, setRecord] = useState(false)
+  const [board, setBoard] = useState<BoardRow[]>([])
 
   const toggleMute = () => {
     sfx.setMuted(!muted)
@@ -134,23 +136,20 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
         setBest(score)
         setRecord(prev > 0 || score > 0)
       } else setRecord(false)
+      const run = saveRun(level.spot_id ?? 'exemple', level.spot_name, score)
+      setBoard(topRows(run.list, run.id))
       setPhase('end')
-    }, 900)
+    }, 700)
     return () => clearTimeout(id)
   }, [hud.status, phase, level])
 
-  // Wave cleared → banner, then the next wave (after 2.2 s, or on tap).
-  const nextWave = useCallback(() => {
+  // Wave cleared (after the surfer's wave) → choice card: next wave or finish.
+  const nextWave = () => {
     const eng = engine.current
     if (!eng || eng.status !== 'cleared') return
     const lvl = levels[eng.wave]
     if (lvl) eng.loadWave(toGBricks(lvl), WAVES[eng.wave], rectsFor(lvl, eng.W, eng.H))
-  }, [levels])
-  useEffect(() => {
-    if (phase !== 'play' || hud.status !== 'cleared') return
-    const id = setTimeout(nextWave, 2200)
-    return () => clearTimeout(id)
-  }, [hud.status, phase, nextWave])
+  }
   const upcoming = hud.status === 'cleared' ? levels[hud.wave] : null
 
   const play = () => {
@@ -165,7 +164,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
   }
 
   const paused = hud.status === 'paused'
-  const pct = hud.total ? Math.round((100 * hud.broken) / hud.total) : 0
+  const pct = Math.min(100, Math.round((100 * hud.broken) / Math.max(1, hud.needed)))
   const waveLevel = levels[hud.wave - 1] ?? level
   // spots visited during the run (wave 1 + reached neighbours)
   const visited = [...new Set(levels.slice(0, hud.wave).map((l) => l.spot_name))]
@@ -207,16 +206,31 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
 
         {phase === 'play' && (
           <div className={g.hud}>
-            <span className={g.hudScore} aria-label={`Score ${hud.score}`}>
-              {hud.score}
-              {hud.combo >= 2 && <small> ×{Math.min(8, hud.combo)}</small>}
+            <span className={g.hudScoreBox}>
+              <span className={g.hudScore} aria-label={`Score ${hud.score}`}>
+                {hud.score}
+                {hud.combo >= 2 && <small> ×{Math.min(8, hud.combo)}</small>}
+              </span>
+              <span className={g.hudBest} aria-label={`Record ${Math.max(best, hud.score)}`}>
+                🏆 {Math.max(best, hud.score)}
+              </span>
             </span>
             <Hearts lives={hud.lives} />
-            <span className={g.hudPct}>
-              <span className={g.hudWave} aria-label={`Vague ${hud.wave} sur ${levels.length}`}>
-                <span className={g.hudWaveWord}>Vague </span>🌊{hud.wave}/{levels.length}
-              </span>{' '}
-              {pct} %
+            <span className={g.hudWaveBox}>
+              <span className={g.hudWave}>
+                <span className={g.hudWaveWord}>Vague </span>
+                {hud.wave}/{levels.length}
+              </span>
+              <span
+                className={g.progress}
+                role="progressbar"
+                aria-label="Vague nettoyée"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct}
+              >
+                <span style={{ width: `${pct}%` }} />
+              </span>
             </span>
             <span className={g.hudButtons}>
               <MuteButton muted={muted} onToggle={toggleMute} />
@@ -239,24 +253,31 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
         )}
 
         {phase === 'play' && upcoming && (
-          <button type="button" className={g.waveBanner} onClick={nextWave} aria-live="assertive">
-            <span className={g.waveDone}>Vague {hud.wave} nettoyée ! Bien joué 🌊</span>
-            <strong>
-              Vague {hud.wave + 1}/{levels.length} : {WAVES[hud.wave]?.name}
-            </strong>
-            <span>{upcoming.kind === 'sample' ? 'Niveau d’exemple' : upcoming.spot_name}</span>
-            {upcoming.note && <span className={g.waveNote}>{upcoming.note}</span>}
-            <small>Plus rapide · touche pour continuer</small>
-          </button>
+          <div className={g.overlay}>
+            <div className={`${g.card} ${g.compact}`} role="dialog" aria-modal="true" aria-labelledby="wave-title">
+              <h2 id="wave-title">Vague {hud.wave} nettoyée ! 🌊</h2>
+              <p className={g.nextUp}>
+                <span>Ensuite</span>
+                <b>{WAVES[hud.wave]?.name}</b>
+                {upcoming.kind === 'sample' ? 'Niveau d’exemple' : upcoming.spot_name}
+                {upcoming.note && <span className={g.waveNote}>{upcoming.note}</span>}
+              </p>
+              <button type="button" className={g.primary} onClick={nextWave} autoFocus>
+                Vague suivante ➔
+              </button>
+              <button type="button" className={g.secondary} onClick={() => engine.current?.finish()}>
+                Terminer
+              </button>
+            </div>
+          </div>
         )}
 
         {phase === 'play' && paused && (
           <div className={g.overlay}>
             <div className={g.card} role="dialog" aria-modal="true" aria-labelledby="pause-title">
               <h2 id="pause-title">Pause</h2>
-              <label className={g.toggle}>
-                <input type="checkbox" checked={tide} onChange={(e) => toggleTide(e.target.checked)} /> Houle (la planche
-                bouge avec les vagues)
+              <label className={g.chip}>
+                <input type="checkbox" checked={tide} onChange={(e) => toggleTide(e.target.checked)} /> 🌊 Effet Houle
               </label>
               <button type="button" className={g.primary} onClick={() => engine.current?.setPaused(false)} autoFocus>
                 Reprendre
@@ -279,21 +300,15 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
           <div className={g.overlay}>
             <div className={g.card}>
               <h2>{level.kind === 'sample' ? 'Niveau d’exemple' : level.spot_name}</h2>
-              <p className={g.lead}>
-                {level.kind === 'sample' ? (
-                  'Aucun signalement disponible ici : voici un niveau d’exemple.'
-                ) : (
-                  <>
-                    <b>{pl(level.reports, 'signalement')}</b> de pollution déclarés par <b>{pl(level.surfers, 'surfeur')}</b>
-                    {level.kind === 'region' && ', complétés par les spots voisins'}.
-                  </>
-                )}
+              <p className={g.statBadge}>
+                {level.kind === 'sample'
+                  ? 'Pas encore de signalement ici'
+                  : `${pl(level.reports, 'signalement')} • ${pl(level.surfers, 'surfeur')}${level.kind === 'region' ? ' • + spots voisins' : ''}`}
               </p>
-              <ul className={g.rules}>
-                <li>Chaque déchet est un vrai signalement de pollution : casse-les pour nettoyer le spot.</li>
-                <li>3 vagues de plus en plus rapides : Marée calme, Courant fort, Marée noire.</li>
-                <li>Déplace ta planche (doigt, souris ou ← →), ne laisse pas tomber la goutte d’écume.</li>
-                <li>Attrape la mousse et les bonus : Wax, Houle, Bouée.</li>
+              <ul className={g.pills} aria-label="Règles">
+                <li>🍾 Casse les déchets réels</li>
+                <li>🌊 3 vagues progressives</li>
+                <li>🏄 Glisse pour renvoyer</li>
               </ul>
               <button type="button" className={g.primary} onClick={play} autoFocus>
                 Jouer
@@ -311,8 +326,8 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
                 </label>
               )}
               <div className={g.row}>
-                <label className={g.toggle}>
-                  <input type="checkbox" checked={tide} onChange={(e) => toggleTide(e.target.checked)} /> Houle
+                <label className={g.chip}>
+                  <input type="checkbox" checked={tide} onChange={(e) => toggleTide(e.target.checked)} /> 🌊 Effet Houle
                 </label>
                 <MuteButton muted={muted} onToggle={toggleMute} withLabel />
               </div>
@@ -324,14 +339,10 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
                   navigate('/app/nettoie/tempete')
                 }}
               >
-                Mode Tempête 🌪️ : démolis le site !
+                Mode Tempête 🌪️
               </a>
               <p className={g.source}>
-                {data.source === 'online'
-                  ? 'Données en direct de Surfrider.'
-                  : data.source === 'cache'
-                    ? 'Hors ligne : dernières données téléchargées.'
-                    : 'Hors ligne : sessions de ce téléphone.'}
+                {data.source === 'online' ? '● En direct' : data.source === 'cache' ? '○ Hors ligne (cache)' : '○ Hors ligne'}
               </p>
             </div>
           </div>
@@ -340,32 +351,44 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
         {phase === 'end' && (
           <div className={g.overlay}>
             <div className={g.card} role="dialog" aria-modal="true" aria-labelledby="end-title">
-              <h2 id="end-title">{hud.status === 'won' ? 'Océan nettoyé ! 🌊 Bravo !' : `Plus de planche… vague ${hud.wave}/${levels.length}`}</h2>
-              <p className={g.lead}>
-                Tu as nettoyé <b>{pl(hud.brokenAll, 'signalement')}</b> à <b>{visited[0]}</b>
-                {visited.length > 1 && (
-                  <>
-                    {' '}
-                    et <b>{pl(visited.length - 1, 'spot voisin', 'spots voisins')}</b>
-                  </>
-                )}
-                .
+              <h2 id="end-title">
+                {hud.status === 'lost'
+                  ? 'Plus de planche…'
+                  : hud.wave >= levels.length
+                    ? 'Océan nettoyé ! 🌊'
+                    : `${pl(hud.wave, 'vague nettoyée', 'vagues nettoyées')} ! 🌊`}
+              </h2>
+              <p className={g.statBadge}>
+                {pl(hud.brokenAll, 'signalement nettoyé', 'signalements nettoyés')} • {visited[0]}
+                {visited.length > 1 && ` +${visited.length - 1}`}
               </p>
-              {level.kind !== 'sample' && (
-                <p>
-                  À {level.spot_name} : {pl(level.reports, 'signalement')} déclarés par {pl(level.surfers, 'surfeur')}.
-                </p>
+              <div className={g.scores}>
+                <div>
+                  <span>Score</span>
+                  <b>{hud.score}</b>
+                </div>
+                <div className={record ? g.isRecord : undefined}>
+                  <span>🏆 Record</span>
+                  <b>{best}</b>
+                  {record && <small>Nouveau !</small>}
+                </div>
+              </div>
+              {board.length > 1 && (
+                <ol className={g.board} aria-label="Top surfeurs sur ce téléphone">
+                  {board.map((r) => (
+                    <li key={r.id} className={r.me ? g.me : undefined}>
+                      <span>{r.rank}</span>
+                      <span>{r.me ? 'Toi' : r.handle}</span>
+                      <b>{r.score}</b>
+                    </li>
+                  ))}
+                </ol>
               )}
-              <p>Chaque signalement aide Surfrider à demander une surveillance de la qualité de l’eau toute l’année.</p>
-              <p className={g.score}>
-                Score : <b>{hud.score}</b>
-                {record ? <span className={g.record}>Nouveau record !</span> : best > 0 && <span> · record {best}</span>}
-              </p>
               <button type="button" className={g.primary} onClick={play} autoFocus>
                 Rejouer
               </button>
               <a className={g.secondary} href={level.spot_id && level.kind !== 'sample' ? `${PATHS.dashboard}?spot=${encodeURIComponent(level.spot_id)}` : PATHS.dashboard}>
-                Voir les données de ce spot
+                Données du spot
               </a>
               <a
                 className={g.secondary}
@@ -375,7 +398,7 @@ function Game({ spotId, data }: { spotId: string | null; data: GameData }) {
                   navigate(PATHS.home)
                 }}
               >
-                Déclarer une session
+                Déclarer
               </a>
             </div>
           </div>
@@ -419,6 +442,7 @@ function Playfield({
       bricks: toGBricks(levels[0]),
       wave: WAVES[0],
       waves: levels.length,
+      clearAt: 0.85,
       drawWorld: true,
       top: 56,
       reducedMotion: reducedMotion(),
@@ -475,6 +499,7 @@ function Playfield({
     document.addEventListener('visibilitychange', onHide)
     return () => {
       cancelAnimationFrame(raf)
+      sfx.stopAmbient()
       ro.disconnect()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)

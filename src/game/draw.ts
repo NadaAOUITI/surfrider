@@ -60,9 +60,10 @@ function wavePath(ctx: CanvasRenderingContext2D, W: number, y: number, amp: numb
 }
 
 /**
- * Top-down view of the spot: open water (murky → clear turquoise as it gets
- * cleaner), swells rolling toward the beach, sun shimmer, and a sandy beach
- * at the bottom where the waterline comes up and down.
+ * Top-down view of the spot, built in layers: deep Atlantic blue far out →
+ * turquoise shallows → sandy beach. Translucent swells roll toward the shore,
+ * sunlight caustics shimmer, and foam laps up and down on the sand.
+ * The water is murky while polluted and clears up as the player cleans.
  * Returns the y of the waterline (the board rides just above it).
  */
 export function drawOcean(
@@ -74,83 +75,295 @@ export function drawOcean(
   shoreY: number,
   calm: boolean,
 ): number {
-  // water
-  const g = ctx.createLinearGradient(0, 0, 0, shoreY)
-  g.addColorStop(0, mix([28, 58, 74], [8, 47, 88], clean))
-  g.addColorStop(0.55, mix([44, 86, 92], [14, 96, 130], clean))
-  g.addColorStop(1, mix([78, 124, 112], [28, 170, 160], clean))
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, W, H)
-
   const tt = calm ? 0 : t
 
-  // sun shimmer (caustics), very soft so the ball stays readable
-  ctx.lineWidth = 1.5
-  for (let i = 0; i < 7; i++) {
-    const y = ((i * 0.15 + tt * 0.012) % 1) * shoreY
-    ctx.strokeStyle = `rgba(255,255,255,${0.035 + 0.02 * clean})`
-    ctx.beginPath()
-    wavePath(ctx, W, y, 5, 90 + i * 17, tt * 1.3 + i)
-    ctx.stroke()
+  // 1. depth: deep far out, lighter over the sandbank
+  const g = ctx.createLinearGradient(0, 0, 0, shoreY)
+  g.addColorStop(0, mix([24, 52, 70], [6, 52, 92], clean))
+  g.addColorStop(0.45, mix([36, 78, 90], [10, 92, 128], clean))
+  g.addColorStop(0.8, mix([58, 112, 108], [20, 150, 158], clean))
+  g.addColorStop(1, mix([84, 140, 126], [52, 196, 184], clean))
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, W, H)
+  // darker patches (rocks / deep holes), soft
+  for (const [px, py, r] of [
+    [0.18, 0.3, 0.32],
+    [0.82, 0.55, 0.28],
+  ]) {
+    const rg = ctx.createRadialGradient(px * W, py * shoreY, 0, px * W, py * shoreY, r * W)
+    rg.addColorStop(0, 'rgba(0,20,40,0.18)')
+    rg.addColorStop(1, 'rgba(0,20,40,0)')
+    ctx.fillStyle = rg
+    ctx.fillRect(0, 0, W, shoreY)
   }
 
-  // swells rolling toward the beach: crest + foam, stronger near the shore
-  const spacing = Math.max(70, shoreY / 6)
-  const offset = (tt * 22) % spacing
-  for (let y = -spacing + offset; y < shoreY - 10; y += spacing) {
-    const k = Math.max(0, y / shoreY) // 0 far → 1 near shore
-    ctx.strokeStyle = `rgba(255,255,255,${0.05 + 0.16 * k * k})`
-    ctx.lineWidth = 2 + 3 * k
-    ctx.beginPath()
-    wavePath(ctx, W, y, 4 + 4 * k, 160, tt * 0.8 + y * 0.02)
-    ctx.stroke()
-    // darker trough just behind the crest
-    ctx.strokeStyle = `rgba(0,30,50,${0.06 + 0.06 * k})`
-    ctx.lineWidth = 6
-    ctx.beginPath()
-    wavePath(ctx, W, y - 9, 4 + 4 * k, 160, tt * 0.8 + y * 0.02)
-    ctx.stroke()
+  // 2. sunlight caustics: a moving net of thin bright lines (two crossing layers)
+  ctx.lineCap = 'round'
+  for (let layer = 0; layer < 2; layer++) {
+    const dir = layer ? -1 : 1
+    ctx.strokeStyle = `rgba(255,255,255,${0.035 + 0.045 * clean})`
+    ctx.lineWidth = 1.2
+    for (let i = 0; i < 9; i++) {
+      const y0 = ((i / 9 + tt * 0.01 * dir + layer * 0.05) % 1) * shoreY * 0.95
+      ctx.beginPath()
+      for (let x = 0; x <= W + 10; x += 10) {
+        const y = y0 + Math.sin(x / (38 + layer * 14) + tt * 1.1 * dir + i) * 6 + Math.sin(x / 17 + i * 2 + tt * 0.7) * 2.5
+        if (x) ctx.lineTo(x, y)
+        else ctx.moveTo(x, y)
+      }
+      ctx.stroke()
+    }
+  }
+  // glints of sun on the surface
+  if (clean > 0.15) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.sin(tt * 2.3 + i * 1.7)
+      if (a < 0.6) continue
+      const x = (i * 131.7 + tt * 6) % W
+      const y = (i * 59.1) % Math.max(1, shoreY - 40)
+      ctx.strokeStyle = `rgba(255,255,255,${(a - 0.6) * 2 * clean})`
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(x - 5, y)
+      ctx.lineTo(x + 5, y)
+      ctx.stroke()
+    }
   }
 
-  // beach: the waterline (swash) comes up and down every ~5 s
-  const swash = calm ? 0 : Math.sin((tt * Math.PI * 2) / 5) * 7
+  // 3. swells: translucent bands with a lit face, a dark trough and foam near the shore
+  const spacing = Math.max(80, shoreY / 5.5)
+  const offset = (tt * 20) % spacing
+  for (let y = -spacing + offset; y < shoreY - 6; y += spacing) {
+    const k = Math.max(0, Math.min(1, y / shoreY)) // 0 far → 1 near shore
+    const amp = 4 + 6 * k
+    const phase = tt * 0.7 + y * 0.015
+    const len = 170 - 40 * k
+    // trough (shadow behind the crest)
+    ctx.fillStyle = `rgba(0,25,45,${0.05 + 0.08 * k})`
+    ctx.beginPath()
+    wavePath(ctx, W, y - 18 - 6 * k, amp, len, phase)
+    ctx.lineTo(W, y)
+    ctx.lineTo(0, y)
+    ctx.closePath()
+    ctx.fill()
+    // lit face of the swell
+    const face = ctx.createLinearGradient(0, y - 4, 0, y + 16 + 8 * k)
+    face.addColorStop(0, `rgba(190,245,235,${0.1 + 0.22 * k})`)
+    face.addColorStop(1, 'rgba(190,245,235,0)')
+    ctx.fillStyle = face
+    ctx.beginPath()
+    wavePath(ctx, W, y, amp, len, phase)
+    ctx.lineTo(W, y + 22 + 8 * k)
+    ctx.lineTo(0, y + 22 + 8 * k)
+    ctx.closePath()
+    ctx.fill()
+    // crest line, breaking into foam as it gets close to the beach
+    ctx.strokeStyle = `rgba(255,255,255,${0.12 + 0.5 * k * k})`
+    ctx.lineWidth = 1.5 + 2.5 * k
+    if (k > 0.55) ctx.setLineDash([10 + 20 * k, 6])
+    ctx.beginPath()
+    wavePath(ctx, W, y, amp, len, phase)
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+
+  // 4. beach: wet sand at the edge, dry sand further up
+  const swash = calm ? 0 : Math.sin((tt * Math.PI * 2) / 5) * 8
   const line = shoreY + swash
-  ctx.fillStyle = '#e9d3a5'
-  ctx.fillRect(0, shoreY - 8, W, H - shoreY + 8)
-  const sand = ctx.createLinearGradient(0, shoreY, 0, H)
-  sand.addColorStop(0, '#d9bd86') // wet sand
-  sand.addColorStop(0.35, '#ecd7ab')
-  sand.addColorStop(1, '#f6e6c4')
+  const sand = ctx.createLinearGradient(0, shoreY - 10, 0, H)
+  sand.addColorStop(0, '#c9a86e') // wet sand
+  sand.addColorStop(0.3, '#e3c890')
+  sand.addColorStop(1, '#f5e5c2')
   ctx.fillStyle = sand
-  ctx.fillRect(0, shoreY + 4, W, H - shoreY)
-  // little sand speckles
-  ctx.fillStyle = 'rgba(160,120,60,0.25)'
-  for (let i = 0; i < 40; i++) {
+  ctx.fillRect(0, shoreY - 10, W, H - shoreY + 10)
+  ctx.fillStyle = 'rgba(150,110,55,0.28)'
+  for (let i = 0; i < 50; i++) {
     const x = (i * 97.3) % W
-    const y = shoreY + 14 + ((i * 53.7) % Math.max(1, H - shoreY - 16))
+    const y = shoreY + 16 + ((i * 53.7) % Math.max(1, H - shoreY - 18))
     ctx.fillRect(x, y, 2, 2)
   }
-  // shallow water over the sand, up to the waterline
-  ctx.fillStyle = mix([96, 146, 132], [60, 200, 190], clean, 0.85)
+  // wet mark left by the last wash (slightly above the waterline)
+  ctx.fillStyle = 'rgba(120,90,45,0.18)'
   ctx.beginPath()
   ctx.moveTo(0, shoreY - 12)
-  wavePath(ctx, W, line, 4, 120, tt * 1.6)
+  wavePath(ctx, W, shoreY + 10, 3, 140, 1.3)
   ctx.lineTo(W, shoreY - 12)
   ctx.closePath()
   ctx.fill()
-  // foam on the waterline
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+
+  // 5. shallow water sliding up the sand, translucent so the sand shows through
+  const shallow = ctx.createLinearGradient(0, shoreY - 40, 0, line + 6)
+  shallow.addColorStop(0, mix([84, 140, 126], [52, 196, 184], clean, 1))
+  shallow.addColorStop(1, mix([140, 170, 140], [140, 225, 210], clean, 0.55))
+  ctx.fillStyle = shallow
+  ctx.beginPath()
+  ctx.moveTo(0, shoreY - 40)
+  wavePath(ctx, W, line, 5, 120, tt * 1.6)
+  ctx.lineTo(W, shoreY - 40)
+  ctx.closePath()
+  ctx.fill()
+
+  // 6. lacy foam on the edge: a bright line + bubbles + a second fading line behind
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'
   ctx.lineWidth = 3
   ctx.beginPath()
-  wavePath(ctx, W, line, 4, 120, tt * 1.6)
+  wavePath(ctx, W, line, 5, 120, tt * 1.6)
   ctx.stroke()
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'
+  for (let x = 4; x < W; x += 9) {
+    const yy = line + Math.sin((x / 120) * Math.PI * 2 + tt * 1.6) * 5
+    const r = 1.2 + 1.6 * Math.abs(Math.sin(x * 0.37 + tt * 0.9))
+    ctx.beginPath()
+    ctx.arc(x, yy - 3 - (x % 5), r, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.strokeStyle = 'rgba(255,255,255,0.45)'
   ctx.lineWidth = 2
   ctx.beginPath()
-  wavePath(ctx, W, line - 7, 3, 70, tt * 2.1 + 1)
+  wavePath(ctx, W, line - 9, 3, 70, tt * 2.1 + 1)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'
+  ctx.beginPath()
+  wavePath(ctx, W, line - 20, 3, 90, tt * 1.4 + 2)
   ctx.stroke()
   return line
 }
+
+// --- Wave-wash transition ----------------------------------------------------------------
+
+/**
+ * Between two waves: a big foaming turquoise wave washes across the screen
+ * from left to right with a smiling surfer riding its crest. k: 0 → 1.
+ */
+export function drawWash(ctx: CanvasRenderingContext2D, W: number, H: number, k: number, t: number) {
+  const front = -0.25 * W + k * 1.55 * W // x of the breaking front
+  const tail = front - W * 1.1
+  ctx.save()
+  // body of the wave: deep turquoise behind, light near the front, fading out at the tail
+  const body = ctx.createLinearGradient(tail, 0, front, 0)
+  body.addColorStop(0, 'rgba(20,150,160,0)')
+  body.addColorStop(0.35, 'rgba(20,150,160,0.75)')
+  body.addColorStop(0.85, 'rgba(60,205,195,0.92)')
+  body.addColorStop(1, 'rgba(170,245,235,0.95)')
+  ctx.fillStyle = body
+  ctx.beginPath()
+  ctx.moveTo(tail, 0)
+  for (let y = 0; y <= H; y += 12) ctx.lineTo(front + Math.sin(y / 40 + t * 6) * 10 + Math.sin(y / 13) * 4, y)
+  ctx.lineTo(tail, H)
+  ctx.closePath()
+  ctx.fill()
+  // foam streaks inside the wave
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+  ctx.lineWidth = 3
+  for (let i = 0; i < 8; i++) {
+    const y = ((i + 0.5) / 8) * H
+    ctx.beginPath()
+    ctx.moveTo(front - 40 - i * 13, y)
+    ctx.bezierCurveTo(front - 140, y + 18, front - 230, y - 18, front - 330 - (i % 3) * 30, y)
+    ctx.stroke()
+  }
+  // thick white foam on the front edge
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'
+  for (let y = -10; y <= H + 10; y += 9) {
+    const x = front + Math.sin(y / 40 + t * 6) * 10 + Math.sin(y / 13) * 4
+    const r = 7 + 6 * Math.abs(Math.sin(y * 0.21 + t * 4))
+    ctx.beginPath()
+    ctx.arc(x - 4, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  // spray droplets flying ahead of the front
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'
+  for (let i = 0; i < 26; i++) {
+    const life = (t * 1.6 + i * 0.137) % 1
+    const y = (i * 0.618 * H) % H
+    const x = front + 8 + life * 60
+    ctx.globalAlpha = 1 - life
+    ctx.beginPath()
+    ctx.arc(x, y - life * 22, 2 + (i % 3), 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+  // the surfer rides just behind the crest, mid-screen
+  const s = Math.max(46, Math.min(84, Math.min(W, H) * 0.16))
+  drawSurfer(ctx, front - s * 0.55, H * 0.42 + Math.sin(t * 5) * 8, s, Math.sin(t * 3) * 0.08)
+  ctx.restore()
+}
+
+/** A smiling surfer crouched on a board, facing right. s = board length. */
+export function drawSurfer(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, tilt: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(-0.12 + tilt)
+  const u = s / 80 // unit
+  // board
+  ctx.fillStyle = '#ff6b4a'
+  ctx.strokeStyle = '#0b2545'
+  ctx.lineWidth = 2.5 * u
+  ctx.beginPath()
+  ctx.ellipse(0, 0, s / 2, 7 * u, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.strokeStyle = '#fff4e0'
+  ctx.lineWidth = 2 * u
+  ctx.beginPath()
+  ctx.moveTo(-s / 2 + 8 * u, 0)
+  ctx.lineTo(s / 2 - 6 * u, 0)
+  ctx.stroke()
+  // legs (crouched), wetsuit
+  ctx.strokeStyle = '#0b2545'
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 7 * u
+  ctx.beginPath()
+  ctx.moveTo(-14 * u, -4 * u)
+  ctx.lineTo(-8 * u, -20 * u)
+  ctx.lineTo(-2 * u, -30 * u)
+  ctx.moveTo(14 * u, -4 * u)
+  ctx.lineTo(6 * u, -18 * u)
+  ctx.lineTo(-2 * u, -30 * u)
+  ctx.stroke()
+  // torso leaning forward
+  ctx.lineWidth = 10 * u
+  ctx.beginPath()
+  ctx.moveTo(-2 * u, -30 * u)
+  ctx.lineTo(8 * u, -46 * u)
+  ctx.stroke()
+  // arms out for balance (skin)
+  ctx.strokeStyle = '#e0a47a'
+  ctx.lineWidth = 5 * u
+  ctx.beginPath()
+  ctx.moveTo(4 * u, -42 * u)
+  ctx.lineTo(-14 * u, -50 * u)
+  ctx.lineTo(-26 * u, -46 * u)
+  ctx.moveTo(8 * u, -42 * u)
+  ctx.lineTo(24 * u, -40 * u)
+  ctx.lineTo(34 * u, -46 * u)
+  ctx.stroke()
+  // head
+  const hx = 12 * u
+  const hy = -56 * u
+  ctx.fillStyle = '#e0a47a'
+  ctx.beginPath()
+  ctx.arc(hx, hy, 8 * u, 0, Math.PI * 2)
+  ctx.fill()
+  // hair
+  ctx.fillStyle = '#ffc857'
+  ctx.beginPath()
+  ctx.arc(hx - 1 * u, hy - 2 * u, 8.5 * u, Math.PI * 0.95, Math.PI * 2.05)
+  ctx.fill()
+  // eye + big smile
+  ctx.fillStyle = '#0b2545'
+  ctx.beginPath()
+  ctx.arc(hx + 4 * u, hy - 1 * u, 1.3 * u, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#0b2545'
+  ctx.lineWidth = 1.6 * u
+  ctx.beginPath()
+  ctx.arc(hx + 3 * u, hy + 1.5 * u, 3.8 * u, 0.15 * Math.PI, 0.85 * Math.PI)
+  ctx.stroke()
+  ctx.restore()
+}
+
 
 // --- Pollution sprites -----------------------------------------------------------------
 

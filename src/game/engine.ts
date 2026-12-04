@@ -4,7 +4,7 @@
 
 import type { PollutionType } from '../db/types'
 import type { Sfx } from './audio'
-import { drawFoamBall, drawOcean, drawPollution, drawSurfboard, TYPE_STYLE } from './draw'
+import { drawFoamBall, drawOcean, drawPollution, drawSurfboard, drawWash, TYPE_STYLE } from './draw'
 import type { Brick, WaveConfig } from './level'
 
 export interface GBrick {
@@ -23,7 +23,7 @@ export interface GBrick {
   label?: string
 }
 
-export type Status = 'idle' | 'ready' | 'playing' | 'paused' | 'cleared' | 'won' | 'lost'
+export type Status = 'idle' | 'ready' | 'playing' | 'paused' | 'washing' | 'cleared' | 'won' | 'lost'
 
 export interface Hud {
   score: number
@@ -31,6 +31,8 @@ export interface Hud {
   /** Current wave. */
   broken: number
   total: number
+  /** Bricks to break to clear the wave (85 % in the main game). */
+  needed: number
   /** All waves. */
   brokenAll: number
   combo: number
@@ -97,7 +99,12 @@ export interface EngineOptions {
   wave?: WaveConfig
   /** Number of waves (the last one ends the game with "won"). */
   waves?: number
+  /** Share of the bricks that clears a wave (default 1 = all). */
+  clearAt?: number
 }
+
+/** Wave-wash transition between waves (s). */
+const WASH_S = 2
 
 const BALL_R = 7
 const BOARD_H = 15
@@ -177,6 +184,10 @@ export class Engine {
   get cleaned() {
     return this.total ? this.broken / this.total : 0
   }
+  get needed() {
+    return Math.max(1, Math.ceil(this.total * (this.o.clearAt ?? 1)))
+  }
+  private washT0 = 0
   private get calm() {
     return this.o.reducedMotion
   }
@@ -244,6 +255,7 @@ export class Engine {
     }
     if (launched) {
       this.status = 'playing'
+      if (this.o.drawWorld) this.o.sfx.startAmbient()
       this.emit()
     }
   }
@@ -252,11 +264,44 @@ export class Engine {
     if (p && (this.status === 'playing' || this.status === 'ready')) {
       this.pausedFrom = this.status
       this.status = 'paused'
+      this.o.sfx.stopAmbient()
       this.emit()
     } else if (!p && this.status === 'paused') {
       this.status = this.pausedFrom
+      if (this.o.drawWorld && this.status === 'playing') this.o.sfx.startAmbient()
       this.emit()
     }
+  }
+
+  /** "Terminer" after a cleared wave: the run ends as a win. */
+  finish() {
+    if (this.status !== 'cleared') return
+    this.status = 'won'
+    this.emit()
+  }
+
+  private endWave() {
+    this.balls = []
+    this.drops = []
+    this.bubbles = []
+    const last = this.wave >= (this.o.waves ?? 1)
+    this.o.sfx.chime()
+    if (this.o.drawWorld && !this.calm) {
+      // the surfer's wave washes the leftovers away, then the choice card
+      this.status = 'washing'
+      this.washT0 = this.t
+      this.o.sfx.stopAmbient()
+      this.o.sfx.waveCrash()
+    } else {
+      this.afterWash(last)
+    }
+  }
+
+  private afterWash(last: boolean) {
+    for (const b of this.bricks) b.alive = false
+    this.status = last ? 'won' : 'cleared'
+    this.o.sfx.stopAmbient()
+    this.emit()
   }
 
   // --- Controls --------------------------------------------------------------------------
@@ -294,6 +339,18 @@ export class Engine {
     if (this.freeze > 0) {
       // hit-stop: a few ms of stillness on heavy impacts
       this.freeze -= dt
+      return
+    }
+    if (this.status === 'washing') {
+      const k = (this.t - this.washT0) / WASH_S
+      const front = -0.25 * this.W + k * 1.55 * this.W
+      for (const b of this.bricks) {
+        if (b.alive && b.x + b.w / 2 < front) {
+          b.alive = false
+          this.burst(b.x + b.w / 2, b.y + b.h / 2, '#ffffff', 4)
+        }
+      }
+      if (k >= 1) this.afterWash(this.wave >= (this.o.waves ?? 1))
       return
     }
     if (this.status !== 'playing' && this.status !== 'ready') return
@@ -490,18 +547,7 @@ export class Engine {
     }
     this.encourage(br)
     this.o.onBreak?.(br)
-    if (this.broken === this.total) {
-      this.balls = []
-      this.drops = []
-      this.bubbles = []
-      if (this.wave >= (this.o.waves ?? 1)) {
-        this.status = 'won'
-        this.o.sfx.chime()
-      } else {
-        this.status = 'cleared'
-        this.o.sfx.chime()
-      }
-    }
+    if (this.broken >= this.needed) this.endWave()
     this.emit()
   }
 
@@ -526,15 +572,17 @@ export class Engine {
   }
 
   private encourage(br: GBrick) {
-    const left = this.total - this.broken
+    const left = this.needed - this.broken
+    const progress = this.broken / this.needed
     const ocean = this.o.drawWorld
+    if (left <= 0) return this.say(ocean ? 'Vague nettoyée !' : 'Site démoli !', 2)
     if (left === 1) return this.say(ocean ? 'Dernier déchet !' : 'Dernier morceau !', 2)
     for (const [k, text] of [
       [0.75, ocean ? 'Plus que quelques déchets !' : 'Le site s’effondre !'],
       [0.5, ocean ? 'La moitié ! L’eau s’éclaircit' : 'La moitié du site à terre !'],
       [0.25, ocean ? '25 % du spot nettoyé !' : 'Ça commence à craquer !'],
     ] as const) {
-      if (this.cleaned >= k && !this.milestones.has(k)) {
+      if (progress >= k && !this.milestones.has(k)) {
         this.milestones.add(k)
         return this.say(text, 2)
       }
@@ -572,6 +620,7 @@ export class Engine {
     this.ramp *= 0.4 // breather after a lost board
     if (this.lives <= 0) {
       this.status = 'lost'
+      this.o.sfx.stopAmbient()
       this.o.sfx.gameOver()
     } else {
       this.o.sfx.lifeLost()
@@ -625,6 +674,7 @@ export class Engine {
       lives: this.lives,
       broken: this.broken,
       total: this.total,
+      needed: this.needed,
       brokenAll: this.brokenAll,
       combo: this.combo,
       wave: this.wave,
@@ -700,6 +750,9 @@ export class Engine {
       drawSurfboard(ctx, this.board.x, this.boardY(), this.board.w, BOARD_H, tilt, this.waxUntil > this.t)
     }
     for (const b of this.balls) drawFoamBall(ctx, b.x, b.y, BALL_R, b.stuck ? [] : b.trail, b.slowUntil > this.t)
+    if (this.status === 'washing') {
+      drawWash(ctx, W, H, Math.min(1, (this.t - this.washT0) / WASH_S), this.t)
+    }
     ctx.restore()
   }
 
