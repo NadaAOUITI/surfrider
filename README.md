@@ -1,4 +1,4 @@
-# SurfTrack (nom provisoire)
+# écume
 
 Application web progressive (PWA) réalisée pendant **La Nuit de l’Info 2026** pour le défi de **Surfrider Foundation Europe**.
 
